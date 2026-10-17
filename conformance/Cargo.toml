@@ -9,10 +9,10 @@ publish = false
 openscenario-rs = { path = "..", features = ["builder", "validation"] }
 quick-xml = "0.42"
 serde = { version = "1.0", features = ["derive"] }
-toml = { version = "0.8", features = ["parse"] }
+toml = { version = "1", features = ["parse"] }
 walkdir = "2"
 
 [build-dependencies]
 serde = { version = "1.0", features = ["derive"] }
-toml = { version = "0.8", features = ["parse"] }
+toml = { version = "1", features = ["parse"] }
 walkdir = "2"
