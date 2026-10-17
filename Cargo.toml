@@ -41,7 +41,6 @@ validation = []
 # serialize a bare type under a chosen root element (`se::to_string_with_root`).
 quick-xml = { version = "0.42", features = ["serialize"] }
 proptest = "1.0"
-criterion = "0.7"
 tempfile = "3.0"
 
 [[bin]]
