@@ -263,7 +263,7 @@ pub fn serialize_to_string(scenario: &OpenScenario) -> Result<String> {
         &serialized,
         Language::Xml,
         &FormatOptions::default(),
-        |serialized, _| Ok::<_, std::convert::Infallible>(serialized.into()),
+        |serialized, _| Ok(serialized.into()),
     )
     .unwrap();
     xml.push_str(&s);

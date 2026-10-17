@@ -21,6 +21,11 @@ All notable changes to this project are recorded here. The format follows
     character reference, for example `&#10;`. Before, it wrote the character, and a parser then
     read a space.
 
+- **markup_fmt is now 0.27 (was 0.24).** `serialize_to_string` and `serialize_to_file` now write
+  each element on its own indented line. A short element stays on one line. Before, child
+  elements ran together on one line. The document data does not change. Only the whitespace
+  between elements changes.
+
 ## [0.6.0] - 2026-10-01
 
 ### Changed
