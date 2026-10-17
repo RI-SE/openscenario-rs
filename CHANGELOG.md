@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-10-17
+
 ### Changed
 
 - **Breaking: quick-xml is now 0.42 (was 0.38).** Version 0.38 has two advisories that apply to
@@ -2403,7 +2405,8 @@ git log --oneline -1 FETCH_HEAD
 
 Nothing has been retagged, re-published or yanked to close this gap; the record is the fix.
 
-[Unreleased]: https://github.com/RI-SE/openscenario-rs/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/RI-SE/openscenario-rs/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/RI-SE/openscenario-rs/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/RI-SE/openscenario-rs/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/RI-SE/openscenario-rs/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/RI-SE/openscenario-rs/compare/v0.4.1...v0.4.2
