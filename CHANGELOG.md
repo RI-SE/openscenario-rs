@@ -6,6 +6,21 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: quick-xml is now 0.42 (was 0.38).** Version 0.38 has two advisories that apply to
+  each `.xosc` file: RUSTSEC-2026-0194 (quadratic time on a start tag with many
+  attributes) and RUSTSEC-2026-0195 (no limit on the memory for namespace declarations). The
+  `Error` variants `XmlParseError`, `ResolvedParseError` and `XmlSerializeError` carry
+  quick-xml 0.42 types. `Error::xml_parse_error` and `Error::resolved_parse_error` take a
+  quick-xml 0.42 `DeError`. Code that names these types must use quick-xml 0.42. Two changes
+  of quick-xml behaviour apply to the crate:
+  - The parser normalizes attribute values as XML 1.0 specifies. A tab, line feed or carriage
+    return in an attribute value becomes a space. This also applies to parameter values.
+  - The serializer writes a tab, line feed or carriage return in an attribute value as a
+    character reference, for example `&#10;`. Before, it wrote the character, and a parser then
+    read a space.
+
 ## [0.6.0] - 2026-10-01
 
 ### Changed

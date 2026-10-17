@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use quick_xml::escape::escape;
 use quick_xml::events::Event;
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 
 // --- a minimal XML tree ---------------------------------------------------------------------
 //
@@ -64,7 +64,7 @@ impl Element {
                     close(&mut stack, &mut root, el);
                 }
                 Ok(Event::Text(t)) => {
-                    let text = t.xml_content().map_err(|e| e.to_string())?.into_owned();
+                    let text = t.xml11_content().into_owned();
                     if let Some(top) = stack.last_mut() {
                         top.children.push(Node::Text(text));
                     }
@@ -76,7 +76,7 @@ impl Element {
                     let text = match r.resolve_char_ref().map_err(|e| e.to_string())? {
                         Some(c) => c.to_string(),
                         None => {
-                            let name = r.decode().map_err(|e| e.to_string())?.into_owned();
+                            let name = r.to_string();
                             match name.as_str() {
                                 "amp" => "&".to_string(),
                                 "lt" => "<".to_string(),
@@ -92,7 +92,7 @@ impl Element {
                     }
                 }
                 Ok(Event::CData(t)) => {
-                    let text = String::from_utf8_lossy(t.as_ref()).into_owned();
+                    let text = t.to_string();
                     if let Some(top) = stack.last_mut() {
                         top.children.push(Node::Text(text));
                     }
@@ -165,13 +165,13 @@ impl Element {
 }
 
 fn start_element(e: &quick_xml::events::BytesStart<'_>) -> Result<Element, String> {
-    let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+    let name = e.name().as_ref().to_owned();
     let mut attrs = Vec::new();
     for attr in e.attributes() {
         let attr = attr.map_err(|e| e.to_string())?;
-        let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
+        let key = attr.key.as_ref().to_owned();
         let value = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| e.to_string())?
             .into_owned();
         attrs.push((key, value));

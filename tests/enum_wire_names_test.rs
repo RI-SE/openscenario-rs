@@ -29,6 +29,7 @@ use openscenario_rs::types::enums::{
 use openscenario_rs::types::enums::{CloudState, LateralDisplacement, LongitudinalDisplacement};
 
 use quick_xml::events::Event;
+use quick_xml::XmlVersion;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
@@ -97,20 +98,24 @@ fn xsd_enumerations() -> BTreeMap<String, BTreeSet<String>> {
     let mut depth = 0usize;
     loop {
         match reader.read_event().expect("the XSD is well-formed XML") {
-            Event::Start(e) if e.name().as_ref() == b"xsd:simpleType" => {
+            Event::Start(e) if e.name().as_ref() == "xsd:simpleType" => {
                 if let Some(name) = e.try_get_attribute("name").expect("attribute") {
-                    current = Some(name.unescape_value().expect("name").into_owned());
+                    current = Some(
+                        name.normalized_value(XmlVersion::Implicit1_0)
+                            .expect("name")
+                            .into_owned(),
+                    );
                     depth = 0;
                 }
                 depth += 1;
             }
-            Event::End(e) if e.name().as_ref() == b"xsd:simpleType" => {
+            Event::End(e) if e.name().as_ref() == "xsd:simpleType" => {
                 depth -= 1;
                 if depth == 0 {
                     current = None;
                 }
             }
-            Event::Start(e) | Event::Empty(e) if e.name().as_ref() == b"xsd:enumeration" => {
+            Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "xsd:enumeration" => {
                 let simple_type = current
                     .clone()
                     .expect("every xsd:enumeration sits in a named simpleType");
@@ -118,10 +123,12 @@ fn xsd_enumerations() -> BTreeMap<String, BTreeSet<String>> {
                     .try_get_attribute("value")
                     .expect("attribute")
                     .expect("xsd:enumeration carries @value");
-                enumerations
-                    .entry(simple_type)
-                    .or_default()
-                    .insert(value.unescape_value().expect("value").into_owned());
+                enumerations.entry(simple_type).or_default().insert(
+                    value
+                        .normalized_value(XmlVersion::Implicit1_0)
+                        .expect("value")
+                        .into_owned(),
+                );
             }
             Event::Eof => break,
             _ => {}

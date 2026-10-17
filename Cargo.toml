@@ -19,7 +19,7 @@ homepage = "https://github.com/RI-SE/openscenario-rs"
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
-quick-xml = { version = "0.38", features = ["serialize"] }
+quick-xml = { version = "0.42", features = ["serialize"] }
 serde_json = "1.0"
 thiserror = "2.0"
 libxml = "0.3"
@@ -39,7 +39,7 @@ validation = []
 [dev-dependencies]
 # Also a normal dependency; repeated here so `tests/default_schema_validity_test.rs` can
 # serialize a bare type under a chosen root element (`se::to_string_with_root`).
-quick-xml = { version = "0.38", features = ["serialize"] }
+quick-xml = { version = "0.42", features = ["serialize"] }
 proptest = "1.0"
 criterion = "0.7"
 tempfile = "3.0"

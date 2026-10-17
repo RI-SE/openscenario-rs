@@ -73,7 +73,7 @@ use crate::error::{Error, Result};
 use crate::types::scope::ParameterScope;
 use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesStart, Event};
-use quick_xml::{Reader, Writer};
+use quick_xml::{Reader, Writer, XmlVersion};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -184,16 +184,16 @@ impl Element {
 
 impl Element {
     fn name(&self) -> String {
-        String::from_utf8_lossy(self.start.name().as_ref()).into_owned()
+        self.start.name().as_ref().to_owned()
     }
 
     /// The unescaped value of the attribute `key`, if present.
     fn attribute(&self, key: &str) -> Result<Option<String>> {
         for attribute in self.start.attributes() {
             let attribute = attribute.map_err(|e| self.xml_error(&e.to_string()))?;
-            if attribute.key.as_ref() == key.as_bytes() {
+            if attribute.key.as_ref() == key {
                 let value = attribute
-                    .unescape_value()
+                    .normalized_value(XmlVersion::Implicit1_0)
                     .map_err(|e| self.xml_error(&e.to_string()))?;
                 return Ok(Some(value.into_owned()));
             }
@@ -231,7 +231,7 @@ impl Element {
             let attribute = attribute.map_err(|e| self.xml_error(&e.to_string()))?;
             match replacements
                 .iter()
-                .find(|(key, _)| key.as_bytes() == attribute.key.as_ref())
+                .find(|(key, _)| key.as_str() == attribute.key.as_ref())
             {
                 // The `&str` pair form escapes the value; the resolved text is unescaped.
                 Some((key, value)) => rebuilt.push_attribute((key.as_str(), value.as_str())),
@@ -785,9 +785,9 @@ fn resolve_attributes(
     for attribute in element.start.attributes() {
         let attribute = attribute.map_err(|e| element.xml_error(&e.to_string()))?;
         let raw = attribute
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| element.xml_error(&e.to_string()))?;
-        let key = String::from_utf8_lossy(attribute.key.as_ref()).into_owned();
+        let key = attribute.key.as_ref().to_owned();
         if let Some(resolved) = scope
             .resolve_attribute(&raw)
             .map_err(|e| locate(e, path, element.line, Some((&key, &raw))))?

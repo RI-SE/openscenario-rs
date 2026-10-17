@@ -16,7 +16,7 @@
 //! hand-written builder program fails to reproduce.
 
 use quick_xml::events::Event;
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 use std::collections::BTreeMap;
 
 /// Attributes that are XML plumbing rather than OpenSCENARIO content. The crate deliberately
@@ -48,8 +48,8 @@ pub fn profile(xml: &str) -> Result<BTreeMap<String, i64>, String> {
             Ok(Event::End(_)) => {
                 stack.pop();
             }
-            Ok(Event::Text(e)) => note_text(&mut counts, &stack, e.as_ref()),
-            Ok(Event::CData(e)) => note_text(&mut counts, &stack, e.as_ref()),
+            Ok(Event::Text(e)) => note_text(&mut counts, &stack, &e),
+            Ok(Event::CData(e)) => note_text(&mut counts, &stack, &e),
             _ => {}
         }
         buf.clear();
@@ -68,8 +68,8 @@ pub fn profile(xml: &str) -> Result<BTreeMap<String, i64>, String> {
 /// Keyed by path and counted, never keyed by value. The question this gate asks is "did anything
 /// disappear", and a per-path count answers it without making the key sensitive to escaping or
 /// to internal whitespace, which serialization is free to change.
-fn note_text(counts: &mut BTreeMap<String, i64>, stack: &[String], raw: &[u8]) {
-    if String::from_utf8_lossy(raw).trim().is_empty() {
+fn note_text(counts: &mut BTreeMap<String, i64>, stack: &[String], raw: &str) {
+    if raw.trim().is_empty() {
         return;
     }
     let mut key = stack.join("/");
@@ -83,13 +83,13 @@ fn push_element(
     e: &quick_xml::events::BytesStart<'_>,
     keep_on_stack: bool,
 ) {
-    let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+    let name = e.name().as_ref().to_owned();
     stack.push(name);
     let path = stack.join("/");
     *counts.entry(path.clone()).or_insert(0) += 1;
 
     for attr in e.attributes().flatten() {
-        let key = String::from_utf8_lossy(attr.key.as_ref()).to_string();
+        let key = attr.key.as_ref().to_owned();
         if is_plumbing(&key) {
             continue;
         }
@@ -187,8 +187,8 @@ pub fn values(xml: &str) -> Result<BTreeMap<String, Vec<ElementValue>>, String> 
                 name_stack.pop();
                 open_stack.pop();
             }
-            Ok(Event::Text(e)) => note_value_text(&mut out, &open_stack, e.as_ref()),
-            Ok(Event::CData(e)) => note_value_text(&mut out, &open_stack, e.as_ref()),
+            Ok(Event::Text(e)) => note_value_text(&mut out, &open_stack, &e),
+            Ok(Event::CData(e)) => note_value_text(&mut out, &open_stack, &e),
             _ => {}
         }
         buf.clear();
@@ -203,7 +203,7 @@ fn push_value(
     e: &quick_xml::events::BytesStart<'_>,
     keep_on_stack: bool,
 ) {
-    let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+    let name = e.name().as_ref().to_owned();
     name_stack.push(name);
     let path = name_stack.join("/");
 
@@ -211,11 +211,14 @@ fn push_value(
         .attributes()
         .flatten()
         .filter_map(|attr| {
-            let key = String::from_utf8_lossy(attr.key.as_ref()).to_string();
+            let key = attr.key.as_ref().to_owned();
             if is_plumbing(&key) {
                 return None;
             }
-            let value = attr.unescape_value().ok()?.into_owned();
+            let value = attr
+                .normalized_value(XmlVersion::Implicit1_0)
+                .ok()?
+                .into_owned();
             Some((key, value))
         })
         .collect();
@@ -238,9 +241,9 @@ fn push_value(
 fn note_value_text(
     out: &mut BTreeMap<String, Vec<ElementValue>>,
     open_stack: &[(String, usize)],
-    raw: &[u8],
+    raw: &str,
 ) {
-    let text = String::from_utf8_lossy(raw).trim().to_string();
+    let text = raw.trim().to_string();
     if text.is_empty() {
         return;
     }
