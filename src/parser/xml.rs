@@ -265,7 +265,8 @@ pub fn serialize_to_string(scenario: &OpenScenario) -> Result<String> {
         &FormatOptions::default(),
         |serialized, _| Ok(serialized.into()),
     )
-    .unwrap();
+    .map_err(|e| Error::invalid_xml(&e.to_string()))
+    .map_err(|e| e.with_context("Failed to format serialized XML"))?;
     xml.push_str(&s);
     Ok(xml)
 }
