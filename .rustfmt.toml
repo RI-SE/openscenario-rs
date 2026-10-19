@@ -12,32 +12,17 @@ reorder_imports = true
 
 # Function and type formatting
 fn_params_layout = "Tall"
-brace_style = "SameLineWhere"
-control_brace_style = "AlwaysSameLine"
-
-# Struct and enum formatting
-struct_field_align_threshold = 0
-enum_discrim_align_threshold = 0
 
 # Array and chain formatting
 array_width = 60
 chain_width = 60
 
-# Trailing elements
-trailing_comma = "Vertical"
-trailing_semicolon = true
-
 # Whitespace
-blank_lines_upper_bound = 1
-blank_lines_lower_bound = 0
 use_small_heuristics = "Default"
 
 # Advanced options
 newline_style = "Auto"       # Uses system default (Unix or Windows)
 remove_nested_parens = true
-space_before_colon = false
-space_after_colon = true
-spaces_around_ranges = false
 
 # ============================================================================
 # NIGHTLY-ONLY OPTIONS
