@@ -95,16 +95,22 @@ impl PrivateActionBuilder {
     }
 
     /// Add speed profile action with direct entries (convenience)
-    pub fn add_speed_profile_action_direct(mut self, entries: Vec<(f64, f64)>) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the speed profile builder when it rejects the entries: fewer than
+    /// two, or not in chronological order. The action is not added then.
+    pub fn add_speed_profile_action_direct(
+        mut self,
+        entries: Vec<(f64, f64)>,
+    ) -> BuilderResult<Self> {
         let mut builder = SpeedProfileActionBuilder::new();
         for (time, speed) in entries {
             builder = builder.add_entry_direct(time, speed);
         }
 
-        if let Ok(builder_action) = builder.build_action() {
-            self.actions.push(builder_action);
-        }
-        self
+        self.actions.push(builder.build_action()?);
+        Ok(self)
     }
 
     // ========== ROUTING ACTIONS ==========

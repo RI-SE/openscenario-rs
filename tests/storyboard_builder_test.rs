@@ -168,7 +168,10 @@ fn private_action_builder_conveniences_write_their_action() {
         ),
         (
             "add_speed_profile_action_direct",
-            Box::new(|b| b.add_speed_profile_action_direct(vec![(0.0, 1.0), (2.0, 5.0)])),
+            Box::new(|b| {
+                b.add_speed_profile_action_direct(vec![(0.0, 1.0), (2.0, 5.0)])
+                    .unwrap()
+            }),
             r#"<LongitudinalAction><SpeedProfileAction followingMode="follow"><SpeedProfileEntry time="0" speed="1"/><SpeedProfileEntry time="2" speed="5"/></SpeedProfileAction></LongitudinalAction>"#,
         ),
         (
@@ -220,6 +223,32 @@ fn private_action_builder_conveniences_write_their_action() {
             ),
             "{label}"
         );
+    }
+}
+
+/// A speed profile that the action builder rejects (one entry, or entries out of time order)
+/// is reported by `add_speed_profile_action_direct`. It does not leave the action out of the
+/// `<Private>` it writes without a word.
+#[test]
+fn speed_profile_direct_reports_entries_the_action_builder_rejects() {
+    let add = |entries: Vec<(f64, f64)>| {
+        InitActionBuilder::new()
+            .create_private_action("ego")
+            .add_speed_profile_action_direct(entries)
+    };
+    for (label, entries, message) in [
+        (
+            "out of time order",
+            vec![(2.0, 5.0), (0.0, 1.0)],
+            "chronological order",
+        ),
+        ("one entry", vec![(0.0, 1.0)], "at least 2 entries"),
+    ] {
+        let error = match add(entries) {
+            Ok(_) => panic!("{label}: the rejected profile was accepted"),
+            Err(error) => error,
+        };
+        assert!(error.to_string().contains(message), "{label}: {error}");
     }
 }
 
