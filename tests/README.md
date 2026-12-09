@@ -159,16 +159,16 @@ still succeeds – a passing round trip means *stable*, not *lossless*. See
 `src/` line coverage from `tests/` and the inline `#[cfg(test)]` modules is 76.83% (6826/8884 lines)
 at commit `a511677`. Measure it with `analysis`, `builder` and `validation` instrumented:
 `cargo tarpaulin -p openscenario-rs --features "analysis builder validation" --lib --tests`. The weakest owners sit in
-the builder module and the stand-alone validator, not in the wire-format code this directory
+the builder module and the analysis formatter, not in the wire-format code this directory
 otherwise exercises closely:
 
 | File | Covered |
 |---|---|
+| `src/analysis/formatter.rs` | 0% (0/241) |
 | `src/builder/positions/mod.rs`, `src/builder/storyboard/mod.rs`, `src/builder/actions/mod.rs`, `src/builder/entities/mod.rs` | 0% (re-export modules with no logic of their own) |
-| `src/builder/storyboard/maneuver.rs` | 11.8% (59/498) |
-| `src/validation.rs` | 29.9% (20/67) |
-| `src/builder/actions/controller.rs` | 46.1% (35/76) |
-| `src/builder/init/private.rs` | 50.9% (55/108) |
+| `src/builder/storyboard/maneuver.rs` | 22.0% (79/359) |
+| `src/builder/actions/controller.rs` | 46.7% (35/75) |
+| `src/builder/init/private.rs` | 48.5% (49/101) |
 | `src/types/positions/route.rs` | 53.6% (15/28) |
 
 A test added against one of these owners should assert an observable result at its public
