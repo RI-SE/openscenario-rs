@@ -20,7 +20,7 @@
       packages = forAllSystems (pkgs: {
         default = self.packages.${pkgs.stdenv.hostPlatform.system}.openscenario-rs;
 
-        # Library plus the `xosc-validate` and `scenario_analyzer` binaries.
+        # The `openscenario-cli` binary. The check phase also tests the library.
         openscenario-rs = pkgs.rustPlatform.buildRustPackage {
           pname = cargoToml.package.name;
           inherit (cargoToml.package) version;
@@ -35,13 +35,25 @@
           ];
           buildInputs = [ pkgs.libxml2 ];
 
-          buildFeatures = [
-            "builder"
-            "validation"
+          # Build only the CLI workspace member. It enables the `analysis` and
+          # `validation` features of the library itself, so no buildFeatures.
+          cargoBuildFlags = [
+            "--package"
+            "openscenario-cli"
+          ];
+
+          # Test the library with all its features and the CLI. The package
+          # prefix is needed because `cli/` has none of these features.
+          cargoTestFlags = [
+            "--package"
+            "openscenario-rs"
+            "--package"
+            "openscenario-cli"
           ];
           checkFeatures = [
-            "builder"
-            "validation"
+            "openscenario-rs/analysis"
+            "openscenario-rs/builder"
+            "openscenario-rs/validation"
           ];
           # These read conformance/corpus/, which scripts/fetch-corpus.sh clones
           # over the network; the build sandbox has neither the corpus nor network.
@@ -53,7 +65,7 @@
           meta = {
             inherit (cargoToml.package) description homepage;
             license = lib.licenses.gpl3Only;
-            mainProgram = "xosc-validate";
+            mainProgram = "openscenario-cli";
           };
         };
       });
