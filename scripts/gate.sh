@@ -162,7 +162,7 @@ stage lint "Check markdown links"                  -- check_md_links
 STAGE_CMD_DISPLAY="cargo fmt --all --check" \
   stage lint "Check formatting"                    -- fmt_check
 unset STAGE_CMD_DISPLAY
-stage lint "Clippy"                                -- cargo clippy --workspace --all-features --all-targets
+stage lint "Clippy"                                -- cargo clippy --workspace --all-features --all-targets -- -D warnings
 stage build "Build"                                -- cargo build -p openscenario-rs -p openscenario-cli --all-features --all-targets
 stage build "Test"                                 -- cargo test -p openscenario-rs -p openscenario-cli --all-features
 
