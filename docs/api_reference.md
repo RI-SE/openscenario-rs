@@ -288,7 +288,12 @@ the result, not an error. For example, a catalog entry that is not found gives a
 `storyboard_summary`, `parameter_info`, `catalog_info`, `expression_analysis`,
 `catalog_resolution` and `parameter_variation_analysis`. The init, the acts, the execution flow
 and the timeline are the fields `detailed_init`, `detailed_acts`, `execution_flow` and
-`timeline` of `StoryboardSummary`. The module re-exports all the types of
+`timeline` of `StoryboardSummary`. `init_private_actions` counts the `<Private>` elements of
+`Init/Actions`, and `init_private_action_count` counts the `PrivateAction` elements in them.
+
+`expression_analysis` scans every attribute of the document for `${...}` expressions and
+resolves each one in the parameter scope of its element. The `location` of an example is the
+element path. The module re-exports all the types of
 `src/analysis/types.rs`. To list them, run `grep -h '^pub struct' src/analysis/types.rs`.
 
 **The result types are unstable until 1.0.** A minor release can add a field or a type. Each

@@ -394,6 +394,13 @@ println!("{}", format_text(&analysis));
 
 The result types derive `Serialize`, so `serde_json::to_string_pretty(&analysis)` gives JSON.
 The init, the acts, the execution flow and the timeline are fields of `StoryboardSummary`.
+In `StoryboardSummary`, `init_private_actions` is the number of `<Private>` elements of
+`Init/Actions`: one for each entity that has init actions. `init_private_action_count` is the
+number of `PrivateAction` elements in all of them.
+
+`expression_analysis` scans every attribute of the document for `${...}` expressions. It
+resolves each one in the parameter scope of its element. The `location` of an example is the
+element path.
 The result types can change in a minor release until version 1.0. The doc test of the
 `analysis` module checks this example with the compiler.
 

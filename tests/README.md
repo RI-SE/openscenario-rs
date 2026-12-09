@@ -156,20 +156,22 @@ still succeeds – a passing round trip means *stable*, not *lossless*. See
 [docs/xsd_gaps.md](../docs/xsd_gaps.md) for what the gates actually prove and
 [CONTRIBUTING.md](../CONTRIBUTING.md) for how to run them.
 
-`src/` line coverage from `tests/` and the inline `#[cfg(test)]` modules is 76.83% (6826/8884 lines)
-at commit `a511677`. Measure it with `analysis`, `builder` and `validation` instrumented:
-`cargo tarpaulin -p openscenario-rs --features "analysis builder validation" --lib --tests`. The weakest owners sit in
-the builder module and the analysis formatter, not in the wire-format code this directory
+`src/` line coverage from `tests/` and the inline `#[cfg(test)]` modules is 89.77% (7419/8264 lines)
+at commit `710d985`. Measure it with `analysis`, `builder` and `validation` instrumented:
+`cargo tarpaulin -p openscenario-rs --features "analysis builder validation" --lib --tests --exclude-files 'target/*'`.
+The `--exclude-files` option keeps `target/` build output out of the total. The weakest owners
+sit in the builder module and in `src/validation.rs`, not in the wire-format code this directory
 otherwise exercises closely:
 
 | File | Covered |
 |---|---|
-| `src/analysis/formatter.rs` | 0% (0/241) |
 | `src/builder/positions/mod.rs`, `src/builder/storyboard/mod.rs`, `src/builder/actions/mod.rs`, `src/builder/entities/mod.rs` | 0% (re-export modules with no logic of their own) |
-| `src/builder/storyboard/maneuver.rs` | 22.0% (79/359) |
-| `src/builder/actions/controller.rs` | 46.7% (35/75) |
-| `src/builder/init/private.rs` | 48.5% (49/101) |
-| `src/types/positions/route.rs` | 53.6% (15/28) |
+| `src/types/catalogs/entities.rs` | 60.0% (6/10) |
+| `src/types/mod.rs` | 66.7% (4/6) |
+| `src/validation.rs` | 69.8% (74/106) |
+| `src/builder/conditions/value.rs` | 70.0% (119/170) |
+| `src/types/positions/trajectory.rs` | 70.0% (7/10) |
+| `src/builder/conditions/entity.rs` | 70.1% (82/117) |
 
 A test added against one of these owners should assert an observable result at its public
 boundary (an emitted element/attribute, a parsed field, a specific error) rather than add a
