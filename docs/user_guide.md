@@ -23,7 +23,7 @@ openscenario-rs = { version = "0.7.0", features = ["builder", "validation", "ana
 | Feature | What it adds | System library |
 |---|---|---|
 | `builder` | Programmatic construction of scenarios | none |
-| `validation` | XSD schema validation with the embedded schema, and the report of all findings | `libxml2` and `pkg-config` |
+| `validation` | XSD schema validation with the embedded schema, and the report of all findings | `libxml2`, `pkg-config` and `libclang` |
 | `analysis` | A description of a scenario as data, and a text report | none |
 
 The crate requires Rust **1.90** or later. The command-line tool is a separate crate,
@@ -406,8 +406,9 @@ The result types can change in a minor release until version 1.0. The doc test o
 
 ## Command-line tool
 
-`openscenario-cli` is in the folder `cli/`. Install it with `cargo install --path cli`, or run
-it with `nix run . -- <arguments>`. It has two commands.
+`openscenario-cli` is in the folder `cli/`. Install it with `cargo install --locked openscenario-cli`.
+In a clone, use `cargo install --path cli`, or run it with `nix run . -- <arguments>`. The build
+needs `libxml2`, `pkg-config` and `libclang`. The tool has two commands.
 
 ```bash
 openscenario-cli inspect tests/data/cut_in_101_exam.xosc --quiet

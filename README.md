@@ -27,7 +27,7 @@ No feature is on by default.
 | Feature | What it adds | System library |
 |---|---|---|
 | `builder` | `openscenario_rs::builder`: typestate construction of scenarios | none |
-| `validation` | `openscenario_rs::validation`: XSD check with the embedded schema, and the report of all findings | `libxml2` and `pkg-config` |
+| `validation` | `openscenario_rs::validation`: XSD check with the embedded schema, and the report of all findings | `libxml2`, `pkg-config` and `libclang` |
 | `analysis` | `openscenario_rs::analysis`: a description of a scenario as data, and a text report | none |
 
 ## Supported OpenSCENARIO version
@@ -87,10 +87,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Command-line tool
 
-The crate `openscenario-cli` (folder `cli/`) has two commands. Install it from a clone of this
-repository, or run it with Nix:
+The crate `openscenario-cli` (folder `cli/`) has two commands. Install it from crates.io, from a
+clone of this repository, or run it with Nix. The build needs `libxml2`, `pkg-config` and
+`libclang`.
 
 ```bash
+cargo install --locked openscenario-cli
 cargo install --path cli
 nix run . -- inspect scenario.xosc
 ```
