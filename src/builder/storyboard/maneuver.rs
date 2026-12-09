@@ -385,22 +385,13 @@ impl DetachedLongitudinalDistanceActionBuilder {
 
     /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
-        let private_action = self.action_builder.build_action()?;
-        let story_private_action = convert_private_action_to_story(private_action);
-
-        maneuver.add_event(Event {
-            name: OSString::literal(
-                self.event_name
-                    .unwrap_or_else(|| "LongitudinalDistanceEvent".to_string()),
-            ),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(default_trigger),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("LongitudinalDistanceAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        });
+        maneuver.add_event(detached_event(
+            self.event_name,
+            "LongitudinalDistanceEvent",
+            "LongitudinalDistanceAction",
+            self.start_trigger,
+            self.action_builder.build_action()?,
+        )?);
         Ok(())
     }
 }
@@ -443,22 +434,13 @@ impl DetachedSpeedProfileActionBuilder {
 
     /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
-        let private_action = self.action_builder.build_action()?;
-        let story_private_action = convert_private_action_to_story(private_action);
-
-        maneuver.add_event(Event {
-            name: OSString::literal(
-                self.event_name
-                    .unwrap_or_else(|| "SpeedProfileEvent".to_string()),
-            ),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(default_trigger),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("SpeedProfileAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        });
+        maneuver.add_event(detached_event(
+            self.event_name,
+            "SpeedProfileEvent",
+            "SpeedProfileAction",
+            self.start_trigger,
+            self.action_builder.build_action()?,
+        )?);
         Ok(())
     }
 }
@@ -507,22 +489,13 @@ impl DetachedAssignRouteActionBuilder {
 
     /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
-        let private_action = self.action_builder.build_action()?;
-        let story_private_action = convert_private_action_to_story(private_action);
-
-        maneuver.add_event(Event {
-            name: OSString::literal(
-                self.event_name
-                    .unwrap_or_else(|| "AssignRouteEvent".to_string()),
-            ),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(default_trigger),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("AssignRouteAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        });
+        maneuver.add_event(detached_event(
+            self.event_name,
+            "AssignRouteEvent",
+            "AssignRouteAction",
+            self.start_trigger,
+            self.action_builder.build_action()?,
+        )?);
         Ok(())
     }
 }
@@ -577,22 +550,13 @@ impl DetachedSynchronizeActionBuilder {
 
     /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
-        let private_action = self.action_builder.build_action()?;
-        let story_private_action = convert_private_action_to_story(private_action);
-
-        maneuver.add_event(Event {
-            name: OSString::literal(
-                self.event_name
-                    .unwrap_or_else(|| "SynchronizeEvent".to_string()),
-            ),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(default_trigger),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("SynchronizeAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        });
+        maneuver.add_event(detached_event(
+            self.event_name,
+            "SynchronizeEvent",
+            "SynchronizeAction",
+            self.start_trigger,
+            self.action_builder.build_action()?,
+        )?);
         Ok(())
     }
 }
@@ -647,22 +611,13 @@ impl DetachedVisibilityActionBuilder {
 
     /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
-        let private_action = self.action_builder.build_action()?;
-        let story_private_action = convert_private_action_to_story(private_action);
-
-        maneuver.add_event(Event {
-            name: OSString::literal(
-                self.event_name
-                    .unwrap_or_else(|| "VisibilityEvent".to_string()),
-            ),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(default_trigger),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("VisibilityAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        });
+        maneuver.add_event(detached_event(
+            self.event_name,
+            "VisibilityEvent",
+            "VisibilityAction",
+            self.start_trigger,
+            self.action_builder.build_action()?,
+        )?);
         Ok(())
     }
 }
