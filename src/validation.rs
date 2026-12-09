@@ -21,6 +21,8 @@
 //! ```
 
 use crate::error::{Error, Result};
+use crate::parser::validation::ScenarioValidator;
+use crate::parser::xml::parse_from_str;
 use libxml::error::StructuredError;
 use libxml::parser::Parser as XmlParser;
 use libxml::schemas::{SchemaParserContext, SchemaValidationContext};
@@ -56,6 +58,79 @@ impl std::fmt::Display for ValidationError {
     }
 }
 
+/// How serious a [`Finding`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[non_exhaustive]
+pub enum Severity {
+    /// The document is not valid.
+    Error,
+    /// The document is valid, but a part of it needs a look.
+    Warning,
+}
+
+/// The check that produced a [`Finding`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[non_exhaustive]
+pub enum FindingSource {
+    /// The XSD schema check.
+    Xsd,
+    /// The text did not parse as an OpenSCENARIO document.
+    Parse,
+    /// The semantic checks of [`ScenarioValidator`].
+    Semantic,
+}
+
+/// One diagnostic from [`validate_xml`] or [`XsdValidator::validate_xml`].
+#[derive(Debug, Clone, serde::Serialize)]
+#[non_exhaustive]
+pub struct Finding {
+    /// Error or warning.
+    pub severity: Severity,
+    /// The check that found the problem.
+    pub source: FindingSource,
+    /// For `Xsd`, the `error_type` of the libxml message. For `Semantic`, the name of the
+    /// `ValidationErrorCategory` or `ValidationWarningCategory`. For `Parse`, `ParseError`.
+    pub category: String,
+    /// 1-based line in the document. Only `Xsd` findings can have one.
+    pub line: Option<u32>,
+    /// 1-based column in the document. Only `Xsd` findings can have one.
+    pub column: Option<u32>,
+    /// The location path in the scenario. Only `Semantic` findings have one.
+    pub location: Option<String>,
+    /// The message of the check.
+    pub message: String,
+    /// A suggested fix, if the check gives one.
+    pub suggestion: Option<String>,
+}
+
+/// The findings of the XSD check and the semantic check for one document.
+#[derive(Debug, Clone, serde::Serialize)]
+#[non_exhaustive]
+pub struct ValidationReport {
+    /// All findings: XSD first, then parse, then semantic.
+    pub findings: Vec<Finding>,
+}
+
+impl ValidationReport {
+    /// Returns `true` if one or more findings have the severity `Error`.
+    pub fn has_errors(&self) -> bool {
+        self.findings
+            .iter()
+            .any(|finding| finding.severity == Severity::Error)
+    }
+}
+
+/// Validate one document with the embedded schema, and check it again with the semantic checks.
+///
+/// This parses the schema for each call. To validate many documents, build one validator with
+/// [`XsdValidator::embedded`] and call [`XsdValidator::validate_xml`].
+///
+/// `Err` means that the tool failed (the schema does not load). A document with problems gives
+/// `Ok` with findings.
+pub fn validate_xml(xml: &str) -> Result<ValidationReport> {
+    XsdValidator::embedded()?.validate_xml(xml)
+}
+
 /// Validates XML documents against an XSD schema.
 ///
 /// Construct once, validate many: [`SchemaValidationContext::validate_document`] takes
@@ -81,6 +156,22 @@ impl XsdValidator {
         })?;
 
         Self::from_schema_str(&xsd_content)
+    }
+
+    /// Build a validator from the OpenSCENARIO 1.3 schema that is part of this crate.
+    ///
+    /// No file is read, so the current folder does not matter. The call parses the schema once.
+    ///
+    /// ```rust,no_run
+    /// use openscenario_rs::validation::XsdValidator;
+    ///
+    /// let mut validator = XsdValidator::embedded()?;
+    /// let report = validator.validate_xml("<OpenSCENARIO/>")?;
+    /// assert!(report.has_errors());
+    /// # Ok::<(), openscenario_rs::Error>(())
+    /// ```
+    pub fn embedded() -> Result<Self> {
+        Self::from_schema_str(include_str!("../Schema/OpenSCENARIO.xsd"))
     }
 
     /// Build a validator from an in-memory XSD schema.
@@ -112,6 +203,77 @@ impl XsdValidator {
             })?;
 
         Ok(self.validate_document(&document))
+    }
+
+    /// Run the XSD check, and then the semantic checks if the text parses.
+    ///
+    /// If the text is not well-formed XML, the report holds one `Xsd` error without a line.
+    /// If the text does not parse as a scenario, the report holds the XSD findings and one
+    /// `Parse` error, and the semantic checks do not run. `Err` is only for a tool failure.
+    pub fn validate_xml(&mut self, xml: &str) -> Result<ValidationReport> {
+        let mut findings = Vec::new();
+
+        match self.validate_str(xml) {
+            Ok(errors) => findings.extend(errors.into_iter().map(|e| Finding {
+                severity: Severity::Error,
+                source: FindingSource::Xsd,
+                category: e.error_type,
+                line: e.line,
+                column: e.column,
+                location: None,
+                message: e.message,
+                suggestion: None,
+            })),
+            Err(Error::ValidationError { message, .. }) => findings.push(Finding {
+                severity: Severity::Error,
+                source: FindingSource::Xsd,
+                category: "NotWellFormed".to_string(),
+                line: None,
+                column: None,
+                location: None,
+                message,
+                suggestion: None,
+            }),
+            Err(other) => return Err(other),
+        }
+
+        match parse_from_str(xml) {
+            Ok(scenario) => {
+                let result = ScenarioValidator::new().validate_scenario(&scenario);
+                findings.extend(result.errors.into_iter().map(|e| Finding {
+                    severity: Severity::Error,
+                    source: FindingSource::Semantic,
+                    category: format!("{:?}", e.category),
+                    line: None,
+                    column: None,
+                    location: Some(e.location),
+                    message: e.message,
+                    suggestion: e.suggestion,
+                }));
+                findings.extend(result.warnings.into_iter().map(|w| Finding {
+                    severity: Severity::Warning,
+                    source: FindingSource::Semantic,
+                    category: format!("{:?}", w.category),
+                    line: None,
+                    column: None,
+                    location: Some(w.location),
+                    message: w.message,
+                    suggestion: w.suggestion,
+                }));
+            }
+            Err(e) => findings.push(Finding {
+                severity: Severity::Error,
+                source: FindingSource::Parse,
+                category: "ParseError".to_string(),
+                line: None,
+                column: None,
+                location: None,
+                message: e.to_string(),
+                suggestion: None,
+            }),
+        }
+
+        Ok(ValidationReport { findings })
     }
 
     /// Convenience wrapper: read a file and validate its contents.
