@@ -262,3 +262,72 @@ fn in_route_position_with_two_branches_is_rejected() {
         "expected a duplicate-field error, got: {err}"
     );
 }
+
+/// The constructors of the three `InRoutePosition` branches (XSD `PositionOfCurrentEntity`
+/// :1761, `PositionInRoadCoordinates` :1757, `PositionInLaneCoordinates` :1752) build the
+/// value that the schema's own XML parses to, and write that XML back. An optional
+/// `laneOffset` is written only when it was set.
+#[test]
+fn in_route_position_constructors_match_the_schema_xml() {
+    use openscenario_rs::types::basic::OSString;
+    use openscenario_rs::types::positions::{
+        PositionInLaneCoordinates, PositionInRoadCoordinates, PositionOfCurrentEntity,
+    };
+
+    let cases: Vec<(&str, InRoutePosition, &str)> = vec![
+        (
+            "from_current_entity",
+            InRoutePosition::from_current_entity("Ego"),
+            r#"<InRoutePosition><FromCurrentEntity entityRef="Ego"/></InRoutePosition>"#,
+        ),
+        (
+            "from_road_coordinates",
+            InRoutePosition::from_road_coordinates(Double::literal(12.5), Double::literal(-1.75)),
+            r#"<InRoutePosition><FromRoadCoordinates pathS="12.5" t="-1.75"/></InRoutePosition>"#,
+        ),
+        (
+            "from_lane_coordinates without an offset",
+            InRoutePosition::from_lane_coordinates(
+                OSString::literal("-1".into()),
+                Double::literal(3.0),
+                None,
+            ),
+            r#"<InRoutePosition><FromLaneCoordinates laneId="-1" pathS="3"/></InRoutePosition>"#,
+        ),
+        (
+            "from_lane_coordinates with an offset",
+            InRoutePosition::from_lane_coordinates(
+                OSString::literal("-1".into()),
+                Double::literal(3.0),
+                Some(Double::literal(0.5)),
+            ),
+            r#"<InRoutePosition><FromLaneCoordinates laneId="-1" laneOffset="0.5" pathS="3"/></InRoutePosition>"#,
+        ),
+    ];
+    for (label, built, xml) in cases {
+        assert_eq!(quick_xml::se::to_string(&built).unwrap(), xml, "{label}");
+        let parsed: InRoutePosition = quick_xml::de::from_str(xml).unwrap();
+        assert_eq!(built, parsed, "{label}");
+    }
+
+    // The branch structs have their own constructors, which `InRoutePosition` does not use.
+    let entity = PositionOfCurrentEntity::new("Ego");
+    assert_eq!(
+        quick_xml::se::to_string(&entity).unwrap(),
+        r#"<FromCurrentEntity entityRef="Ego"/>"#
+    );
+    let road = PositionInRoadCoordinates::new(Double::literal(12.5), Double::literal(-1.75));
+    assert_eq!(
+        quick_xml::se::to_string(&road).unwrap(),
+        r#"<FromRoadCoordinates pathS="12.5" t="-1.75"/>"#
+    );
+    let lane = PositionInLaneCoordinates::new("-1", Double::literal(3.0));
+    assert_eq!(
+        quick_xml::se::to_string(&lane).unwrap(),
+        r#"<FromLaneCoordinates laneId="-1" pathS="3"/>"#
+    );
+    assert_eq!(
+        quick_xml::se::to_string(&lane.with_lane_offset(Double::literal(0.5))).unwrap(),
+        r#"<FromLaneCoordinates laneId="-1" laneOffset="0.5" pathS="3"/>"#
+    );
+}

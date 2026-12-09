@@ -1,9 +1,10 @@
 //! `StoryboardBuilder`'s stop-trigger shortcuts and the fluent init-action chain, checked on the
-//! document `ScenarioBuilder::build` returns.
+//! document `ScenarioBuilder::build` returns, and the init-action builders' convenience methods.
 
 #![cfg(feature = "builder")]
 
 use openscenario_rs::builder::scenario::{HasEntities, ScenarioBuilder};
+use openscenario_rs::builder::{GlobalActionBuilder, InitActionBuilder, PrivateActionBuilder};
 use openscenario_rs::types::catalogs::locations::CatalogLocations;
 use openscenario_rs::types::positions::{Position, WorldPosition};
 use openscenario_rs::types::road::RoadNetwork;
@@ -127,4 +128,138 @@ fn init_action_chain_and_stop_trigger_build_together() {
         .map(|a| a.action_type())
         .collect();
     assert_eq!(kinds, ["TeleportAction", "LongitudinalAction"]);
+}
+
+fn private_xml(configure: impl FnOnce(PrivateActionBuilder) -> PrivateActionBuilder) -> String {
+    let private = configure(InitActionBuilder::new().create_private_action("ego"))
+        .build()
+        .expect("at least one action was added");
+    quick_xml::se::to_string_with_root("Private", &private).expect("serialize")
+}
+
+/// Each convenience method of `PrivateActionBuilder` that wraps an action builder writes that
+/// action under `<Private entityRef>` (XSD `Private` :1773, `PrivateAction` :1766).
+#[test]
+fn private_action_builder_conveniences_write_their_action() {
+    use openscenario_rs::types::enums::RouteStrategy;
+    use openscenario_rs::types::routing::{Route, Waypoint};
+
+    let world = |x: f64| {
+        Position::world(WorldPosition::with_full_orientation(
+            x, 2.0, 3.0, 0.0, 0.0, 0.0,
+        ))
+    };
+    let route = Route::new(
+        "R1",
+        false,
+        vec![
+            Waypoint::world_position(0.0, 0.0, 0.0, RouteStrategy::Shortest),
+            Waypoint::world_position(100.0, 0.0, 0.0, RouteStrategy::Shortest),
+        ],
+    )
+    .unwrap();
+
+    type Configure = Box<dyn FnOnce(PrivateActionBuilder) -> PrivateActionBuilder>;
+    let cases: Vec<(&str, Configure, &str)> = vec![
+        (
+            "add_longitudinal_distance_action",
+            Box::new(|b| b.add_longitudinal_distance_action("lead", 12.5)),
+            r#"<LongitudinalAction><LongitudinalDistanceAction entityRef="lead" distance="12.5" freespace="false" continuous="false"/></LongitudinalAction>"#,
+        ),
+        (
+            "add_speed_profile_action_direct",
+            Box::new(|b| b.add_speed_profile_action_direct(vec![(0.0, 1.0), (2.0, 5.0)])),
+            r#"<LongitudinalAction><SpeedProfileAction followingMode="follow"><SpeedProfileEntry time="0" speed="1"/><SpeedProfileEntry time="2" speed="5"/></SpeedProfileAction></LongitudinalAction>"#,
+        ),
+        (
+            "add_assign_route_catalog",
+            Box::new(|b| b.add_assign_route_catalog("RouteCatalog", "EgoRoute")),
+            r#"<RoutingAction><AssignRouteAction><CatalogReference catalogName="RouteCatalog" entryName="EgoRoute"/></AssignRouteAction></RoutingAction>"#,
+        ),
+        (
+            "add_assign_route_action",
+            Box::new(move |b| b.add_assign_route_action(route)),
+            concat!(
+                r#"<RoutingAction><AssignRouteAction><Route closed="false" name="R1">"#,
+                r#"<Waypoint routeStrategy="shortest"><Position><WorldPosition x="0" y="0" z="0" h="0" p="0" r="0"/></Position></Waypoint>"#,
+                r#"<Waypoint routeStrategy="shortest"><Position><WorldPosition x="100" y="0" z="0" h="0" p="0" r="0"/></Position></Waypoint>"#,
+                r#"</Route></AssignRouteAction></RoutingAction>"#,
+            ),
+        ),
+        (
+            "add_synchronize_action",
+            Box::new(move |b| b.add_synchronize_action("lead", world(1.0), world(7.0))),
+            concat!(
+                r#"<SynchronizeAction masterEntityRef="lead">"#,
+                r#"<TargetPositionMaster><WorldPosition x="1" y="2" z="3" h="0" p="0" r="0"/></TargetPositionMaster>"#,
+                r#"<TargetPosition><WorldPosition x="7" y="2" z="3" h="0" p="0" r="0"/></TargetPosition>"#,
+                r#"</SynchronizeAction>"#,
+            ),
+        ),
+        (
+            "add_visibility_action",
+            Box::new(|b| b.add_visibility_action(true, false, true)),
+            r#"<VisibilityAction graphics="true" sensors="false" traffic="true"/>"#,
+        ),
+        (
+            "make_visible",
+            Box::new(|b| b.make_visible()),
+            r#"<VisibilityAction graphics="true" sensors="true" traffic="true"/>"#,
+        ),
+        (
+            "make_invisible",
+            Box::new(|b| b.make_invisible()),
+            r#"<VisibilityAction graphics="false" sensors="false" traffic="false"/>"#,
+        ),
+    ];
+    for (label, configure, action_xml) in cases {
+        assert_eq!(
+            private_xml(configure),
+            format!(
+                r#"<Private entityRef="ego"><PrivateAction>{action_xml}</PrivateAction></Private>"#
+            ),
+            "{label}"
+        );
+    }
+}
+
+/// XSD `Private` requires one `PrivateAction`, so a private-action builder that collected none
+/// reports it from `build` and from `finish` instead of writing `<Private entityRef="ego"/>`.
+#[test]
+fn private_action_builder_without_an_action_is_an_error() {
+    let empty = || InitActionBuilder::new().create_private_action("ego");
+    assert!(empty().build().is_err(), "build");
+    assert!(empty().finish().is_err(), "finish");
+}
+
+/// `GlobalActionBuilder` writes the environment given as a value or by name, and `finish`
+/// hands it to the init block (XSD `GlobalAction` :1282, `EnvironmentAction` :1180).
+#[test]
+fn global_action_builder_writes_the_environment_it_is_given() {
+    use openscenario_rs::types::environment::Environment;
+
+    let expected = r#"<GlobalAction><EnvironmentAction><Environment name="Rainy"/></EnvironmentAction></GlobalAction>"#;
+    type Configure = fn(GlobalActionBuilder) -> GlobalActionBuilder;
+    let builders: [(&str, Configure); 2] = [
+        ("by value", |b| {
+            b.add_environment_action(Environment::new("Rainy"))
+        }),
+        ("by name", |b| b.add_named_environment_action("Rainy")),
+    ];
+    for (label, configure) in builders {
+        let global = configure(GlobalActionBuilder::new(InitActionBuilder::new()))
+            .build()
+            .unwrap();
+        assert_eq!(
+            quick_xml::se::to_string_with_root("GlobalAction", &global).unwrap(),
+            expected,
+            "build, {label}"
+        );
+
+        let init = configure(GlobalActionBuilder::new(InitActionBuilder::new()))
+            .finish()
+            .build()
+            .unwrap();
+        assert_eq!(init.actions.global_actions, [global], "finish, {label}");
+    }
 }
