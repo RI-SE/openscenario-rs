@@ -178,10 +178,16 @@ fn check_scenario(a: &ScenarioAnalysis) {
         ),
         (2, 1, 1)
     );
-    assert_eq!(x.resolution_examples.len(), 1);
-    assert_eq!(x.resolution_examples[0].original, "${$Lane * 10}");
-    assert_eq!(x.resolution_examples[0].resolved, "20");
-    assert_eq!(x.resolution_examples[0].location, "vehicle.name");
+    // The failure comes first.
+    assert_eq!(x.resolution_examples.len(), 2);
+    assert_eq!(x.resolution_examples[0].original, "${$Missing + 1}");
+    assert!(x.resolution_examples[0].resolved.contains("Missing"));
+    assert_eq!(x.resolution_examples[1].original, "${$Lane * 10}");
+    assert_eq!(x.resolution_examples[1].resolved, "20");
+    assert_eq!(
+        x.resolution_examples[1].location,
+        "/OpenSCENARIO/Entities/ScenarioObject[@name='Truck']/Vehicle[@name='${$Lane * 10}']/@name"
+    );
 
     let r = a.catalog_resolution.as_ref().unwrap();
     assert_eq!(
@@ -716,16 +722,88 @@ fn check_maneuvers(a: &ScenarioAnalysis) {
         .contains("missing"));
 }
 
+/// Every `${...}` attribute counts, not only names. `Target` is declared in the story, so it
+/// resolves inside the story and fails in the stop trigger of the storyboard.
+fn check_expressions(a: &ScenarioAnalysis) {
+    let x = a.expression_analysis.as_ref().unwrap();
+    assert_eq!(
+        (
+            x.expressions_found,
+            x.expressions_resolved,
+            x.expressions_failed
+        ),
+        (6, 5, 1)
+    );
+
+    // At most five examples: the failure first, then the successes in document order, so
+    // the sixth expression (`${$Target / 10}`) has no example.
+    let init = "/OpenSCENARIO/Storyboard/Init/Actions/Private/PrivateAction";
+    let story = "/OpenSCENARIO/Storyboard/Story[@name='Main']/Act[@name='Go']\
+                 /ManeuverGroup[@name='EgoGroup']/Maneuver[@name='Faster']/Event[@name='SpeedUp']\
+                 /Action[@name='SpeedUpAction']/PrivateAction";
+    let examples: Vec<(&str, &str, &str)> = x
+        .resolution_examples
+        .iter()
+        .map(|e| {
+            (
+                e.original.as_str(),
+                e.resolved.as_str(),
+                e.location.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(examples.len(), 5);
+    assert_eq!(
+        (examples[0].0, examples[0].2),
+        (
+            "${$Target + 1}",
+            "/OpenSCENARIO/Storyboard/StopTrigger/ConditionGroup/Condition[@name='End']\
+             /ByValueCondition/SimulationTimeCondition/@value"
+        )
+    );
+    assert!(examples[0].1.contains("Target"), "{}", examples[0].1);
+    assert_eq!(
+        examples[1..],
+        [
+            (
+                "${$Gap * 2}",
+                "10",
+                &*format!("{init}/TeleportAction/Position/WorldPosition/@x")
+            ),
+            (
+                "${$Gap / 2}",
+                "2.5",
+                &*format!("{init}/LongitudinalAction/SpeedAction/SpeedActionDynamics/@value")
+            ),
+            (
+                "${$Speed + 5}",
+                "25",
+                &*format!(
+                    "{init}/LongitudinalAction/SpeedAction/SpeedActionTarget/AbsoluteTargetSpeed/@value"
+                )
+            ),
+            (
+                "${$Target * 2}",
+                "60",
+                &*format!(
+                    "{story}/LongitudinalAction/SpeedAction/SpeedActionTarget/AbsoluteTargetSpeed/@value"
+                )
+            ),
+        ]
+    );
+}
+
 /// A fixture name and the assertions on its analysis.
 type Row = (&'static str, fn(&ScenarioAnalysis));
 
 #[test]
 fn analysis_reports_the_values_of_each_fixture() {
-    let rows: [Row; 4] = [
+    let rows: [Row; 5] = [
         ("scenario.xosc", check_scenario),
         ("variation.xosc", check_variation),
         ("storyboard.xosc", check_storyboard),
         ("maneuvers.xosc", check_maneuvers),
+        ("expressions.xosc", check_expressions),
     ];
     for (name, check) in rows {
         let analysis =
