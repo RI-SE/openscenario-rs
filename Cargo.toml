@@ -1,5 +1,5 @@
 [workspace]
-members = ["conformance"]
+members = ["cli", "conformance"]
 resolver = "2"
 
 [package]
@@ -23,7 +23,6 @@ quick-xml = { version = "0.42", features = ["serialize"] }
 serde_json = "1.0"
 thiserror = "2.0"
 libxml = { version = "0.3", optional = true }
-clap = { version = "4.0", features = ["derive"] }
 
 indexmap = { version = "2.0" }
 chrono = { version = "0.4", features = ["serde"] }
@@ -42,15 +41,6 @@ validation = ["dep:libxml"]
 quick-xml = { version = "0.42", features = ["serialize"] }
 proptest = "1.0"
 tempfile = "3.0"
-
-[[bin]]
-name = "xosc-validate"
-path = "tools/xosc_validate.rs"
-required-features = ["validation"]
-
-[[bin]]
-name = "scenario_analyzer"
-path = "tools/scenario_analyzer.rs"
 
 [[example]]
 name = "pedestrian_builder_demo"

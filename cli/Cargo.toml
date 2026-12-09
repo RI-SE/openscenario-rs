@@ -1,0 +1,22 @@
+[package]
+name = "openscenario-cli"
+version = "0.7.0"
+edition = "2021"
+rust-version = "1.90"
+authors = ["Ashfaq Farooqui"]
+description = "Command-line tools to inspect and validate OpenSCENARIO files"
+license = "GPL-3.0-only"
+repository = "https://github.com/RI-SE/openscenario-rs"
+publish = false
+
+[[bin]]
+name = "openscenario-cli"
+path = "src/main.rs"
+
+[dependencies]
+openscenario-rs = { path = "..", features = ["analysis", "validation"] }
+clap = { version = "4.0", features = ["derive"] }
+serde_json = "1.0"
+
+[dev-dependencies]
+tempfile = "3.0"

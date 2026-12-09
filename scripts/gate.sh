@@ -163,8 +163,8 @@ STAGE_CMD_DISPLAY="cargo fmt --all --check" \
   stage lint "Check formatting"                    -- fmt_check
 unset STAGE_CMD_DISPLAY
 stage lint "Clippy"                                -- cargo clippy --workspace --all-features --all-targets
-stage build "Build"                                -- cargo build --all-features --all-targets
-stage build "Test"                                 -- cargo test --all-features
+stage build "Build"                                -- cargo build -p openscenario-rs -p openscenario-cli --all-features --all-targets
+stage build "Test"                                 -- cargo test -p openscenario-rs -p openscenario-cli --all-features
 
 # The corpus is third-party content, fetched (never vendored) by
 # scripts/fetch-corpus.sh, which pins two upstream repos by commit SHA. The
