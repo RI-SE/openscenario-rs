@@ -387,5 +387,5 @@ mod tests {
 // against a hard-coded set of filenames rather than the `<Catalog>` element's own name.
 // `parser::resolve` is the one path that resolves a document's parameters and catalog
 // references correctly; `parse_file_resolved`/`parse_str_resolved` are its public entry
-// points. Both helpers were removed with their only callers, `examples/parse.rs` and
-// `tools/scenario_analyzer.rs`, ported to `parse_file_resolved`.
+// points. Both helpers were removed with their only callers, `examples/parse.rs` and the
+// scenario analyzer tool, which were ported to `parse_file_resolved`.

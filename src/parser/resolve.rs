@@ -130,8 +130,12 @@ pub(crate) fn resolve_catalog_entry(
     // Several holders share one list of entry kinds, so the same pair can appear more than once.
     kinds.dedup();
     // `kinds` is never empty: every caller passes a `location` that is one of the
-    // `CatalogLocations` names in `ENTRY_KINDS` (`src/catalog/mod.rs`'s `resolve_reference`
-    // callers pass "VehicleCatalog", "ControllerCatalog", "PedestrianCatalog", all listed there).
+    // `CatalogLocations` names in `ENTRY_KINDS`. The callers are:
+    // - `src/catalog/mod.rs`, `resolve_reference`: "VehicleCatalog", "ControllerCatalog",
+    //   "PedestrianCatalog";
+    // - `src/analysis/catalogs.rs`, `find_maneuver`: "ManeuverCatalog";
+    // - `src/analysis/catalogs.rs`, `find`: "ControllerCatalog", or "VehicleCatalog",
+    //   "PedestrianCatalog" and "MiscObjectCatalog".
     let mut catalogs = Catalogs::new(Path::new("."));
     catalogs
         .locations
