@@ -4,7 +4,7 @@ use crate::builder::{
     actions::{
         ActionBuilder, FollowTrajectoryActionBuilder, SpeedActionBuilder, TeleportActionBuilder,
     },
-    BuilderError, BuilderResult,
+    BuilderResult,
 };
 use crate::types::basic::Value;
 use crate::types::{
@@ -149,89 +149,23 @@ impl DetachedSpeedActionBuilder {
 
     /// Attach this speed action to a detached maneuver builder
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
-        let private_action = self.action_builder.build_action()?;
-
-        // Convert PrivateAction to StoryPrivateAction
-        let story_private_action = match private_action {
-            crate::types::actions::wrappers::PrivateAction::LongitudinalAction(long_action) => {
-                // Convert movement::LongitudinalAction to init::LongitudinalAction
-                let init_long_action =
-                    crate::types::scenario::init::LongitudinalAction::from(long_action);
-                StoryPrivateAction {
-                    action: StoryPrivateActionChoice::LongitudinalAction(init_long_action),
-                }
-            }
-            _ => {
-                return Err(BuilderError::validation_error("Unsupported action type"));
-            }
-        };
-
-        let event = Event {
-            name: OSString::literal(self.event_name.unwrap_or_else(|| "SpeedEvent".to_string())),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(|| {
-                // Provide default immediate trigger instead of empty trigger
-                crate::builder::conditions::TriggerBuilder::new()
-                    .add_condition(
-                        crate::builder::conditions::TimeConditionBuilder::new()
-                            .at_time(0.0)
-                            .build()
-                            .unwrap(),
-                    )
-                    .build()
-                    .ok()
-            }),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("SpeedAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        };
-
-        maneuver.add_event(event);
+        maneuver.add_event(self.into_event()?);
         Ok(())
     }
 
     /// Build the final Event object
     pub fn build(self) -> BuilderResult<Event> {
-        let private_action = self.action_builder.build_action()?;
+        self.into_event()
+    }
 
-        // Convert PrivateAction to StoryPrivateAction
-        let story_private_action = match private_action {
-            crate::types::actions::wrappers::PrivateAction::LongitudinalAction(long_action) => {
-                // Convert movement::LongitudinalAction to init::LongitudinalAction
-                let init_long_action =
-                    crate::types::scenario::init::LongitudinalAction::from(long_action);
-                StoryPrivateAction {
-                    action: StoryPrivateActionChoice::LongitudinalAction(init_long_action),
-                }
-            }
-            _ => {
-                return Err(BuilderError::validation_error("Unsupported action type"));
-            }
-        };
-
-        Ok(Event {
-            name: OSString::literal(self.event_name.unwrap_or_else(|| "SpeedEvent".to_string())),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(|| {
-                // Provide default immediate trigger instead of empty trigger
-                crate::builder::conditions::TriggerBuilder::new()
-                    .add_condition(
-                        crate::builder::conditions::TimeConditionBuilder::new()
-                            .at_time(0.0)
-                            .build()
-                            .unwrap(),
-                    )
-                    .build()
-                    .ok()
-            }),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("SpeedAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        })
+    fn into_event(self) -> BuilderResult<Event> {
+        detached_event(
+            self.event_name,
+            "SpeedEvent",
+            "SpeedAction",
+            self.start_trigger,
+            self.action_builder.build_action()?,
+        )
     }
 }
 
@@ -271,89 +205,23 @@ impl DetachedTeleportActionBuilder {
 
     /// Attach this teleport action to a detached maneuver builder
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
-        let private_action = self.action_builder.build_action()?;
-
-        // Convert PrivateAction to StoryPrivateAction
-        let story_private_action = match private_action {
-            crate::types::actions::wrappers::PrivateAction::TeleportAction(teleport_action) => {
-                StoryPrivateAction {
-                    action: StoryPrivateActionChoice::TeleportAction(teleport_action),
-                }
-            }
-            _ => {
-                return Err(BuilderError::validation_error("Unsupported action type"));
-            }
-        };
-
-        let event = Event {
-            name: OSString::literal(
-                self.event_name
-                    .unwrap_or_else(|| "TeleportEvent".to_string()),
-            ),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(|| {
-                // Provide default immediate trigger instead of empty trigger
-                crate::builder::conditions::TriggerBuilder::new()
-                    .add_condition(
-                        crate::builder::conditions::TimeConditionBuilder::new()
-                            .at_time(0.0)
-                            .build()
-                            .unwrap(),
-                    )
-                    .build()
-                    .ok()
-            }),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("TeleportAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        };
-
-        maneuver.add_event(event);
+        maneuver.add_event(self.into_event()?);
         Ok(())
     }
 
     /// Build the final Event object
     pub fn build(self) -> BuilderResult<Event> {
-        let private_action = self.action_builder.build_action()?;
+        self.into_event()
+    }
 
-        // Convert PrivateAction to StoryPrivateAction
-        let story_private_action = match private_action {
-            crate::types::actions::wrappers::PrivateAction::TeleportAction(teleport_action) => {
-                StoryPrivateAction {
-                    action: StoryPrivateActionChoice::TeleportAction(teleport_action),
-                }
-            }
-            _ => {
-                return Err(BuilderError::validation_error("Unsupported action type"));
-            }
-        };
-
-        Ok(Event {
-            name: OSString::literal(
-                self.event_name
-                    .unwrap_or_else(|| "TeleportEvent".to_string()),
-            ),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(|| {
-                // Provide default immediate trigger instead of empty trigger
-                crate::builder::conditions::TriggerBuilder::new()
-                    .add_condition(
-                        crate::builder::conditions::TimeConditionBuilder::new()
-                            .at_time(0.0)
-                            .build()
-                            .unwrap(),
-                    )
-                    .build()
-                    .ok()
-            }),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("TeleportAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        })
+    fn into_event(self) -> BuilderResult<Event> {
+        detached_event(
+            self.event_name,
+            "TeleportEvent",
+            "TeleportAction",
+            self.start_trigger,
+            self.action_builder.build_action()?,
+        )
     }
 }
 
@@ -451,93 +319,23 @@ impl DetachedFollowTrajectoryActionBuilder {
 
     /// Attach this follow trajectory action to a detached maneuver builder
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
-        let private_action = self.action_builder.build_action()?;
-
-        // Convert PrivateAction to StoryPrivateAction
-        let story_private_action = match private_action {
-            crate::types::actions::wrappers::PrivateAction::RoutingAction(routing_action) => {
-                StoryPrivateAction {
-                    action: StoryPrivateActionChoice::RoutingAction(routing_action),
-                }
-            }
-            _ => {
-                return Err(BuilderError::validation_error(
-                    "Expected RoutingAction for trajectory following",
-                ));
-            }
-        };
-
-        let event = Event {
-            name: OSString::literal(
-                self.event_name
-                    .unwrap_or_else(|| "FollowTrajectoryEvent".to_string()),
-            ),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(|| {
-                // Provide default immediate trigger
-                crate::builder::conditions::TriggerBuilder::new()
-                    .add_condition(
-                        crate::builder::conditions::TimeConditionBuilder::new()
-                            .at_time(0.0)
-                            .build()
-                            .unwrap(),
-                    )
-                    .build()
-                    .ok()
-            }),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("FollowTrajectoryAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        };
-
-        maneuver.events.push(event);
+        maneuver.add_event(self.into_event()?);
         Ok(())
     }
 
     /// Build the final Event object
     pub fn build(self) -> BuilderResult<Event> {
-        let private_action = self.action_builder.build_action()?;
+        self.into_event()
+    }
 
-        // Convert PrivateAction to StoryPrivateAction
-        let story_private_action = match private_action {
-            crate::types::actions::wrappers::PrivateAction::RoutingAction(routing_action) => {
-                StoryPrivateAction {
-                    action: StoryPrivateActionChoice::RoutingAction(routing_action),
-                }
-            }
-            _ => {
-                return Err(BuilderError::validation_error(
-                    "Expected RoutingAction for trajectory following",
-                ));
-            }
-        };
-
-        Ok(Event {
-            name: OSString::literal(
-                self.event_name
-                    .unwrap_or_else(|| "FollowTrajectoryEvent".to_string()),
-            ),
-            maximum_execution_count: None,
-            priority: Value::Literal(Priority::Override),
-            start_trigger: self.start_trigger.or_else(|| {
-                // Provide default immediate trigger
-                crate::builder::conditions::TriggerBuilder::new()
-                    .add_condition(
-                        crate::builder::conditions::TimeConditionBuilder::new()
-                            .at_time(0.0)
-                            .build()
-                            .unwrap(),
-                    )
-                    .build()
-                    .ok()
-            }),
-            actions: MinVec::new(vec![StoryAction {
-                name: OSString::literal("FollowTrajectoryAction".to_string()),
-                action: StoryActionChoice::PrivateAction(story_private_action),
-            }])?,
-        })
+    fn into_event(self) -> BuilderResult<Event> {
+        detached_event(
+            self.event_name,
+            "FollowTrajectoryEvent",
+            "FollowTrajectoryAction",
+            self.start_trigger,
+            self.action_builder.build_action()?,
+        )
     }
 }
 
@@ -551,6 +349,7 @@ pub struct DetachedLongitudinalDistanceActionBuilder {
 }
 
 impl DetachedLongitudinalDistanceActionBuilder {
+    /// Create a new builder for the entity with this name.
     pub fn new(entity_ref: &str) -> Self {
         Self {
             action_builder: crate::builder::actions::LongitudinalDistanceActionBuilder::new()
@@ -560,26 +359,31 @@ impl DetachedLongitudinalDistanceActionBuilder {
         }
     }
 
+    /// Set the event name.
     pub fn named(mut self, name: &str) -> Self {
         self.event_name = Some(name.to_string());
         self
     }
 
+    /// Set the entity from which the distance is measured.
     pub fn from_entity(mut self, target: &str) -> Self {
         self.action_builder = self.action_builder.from_entity(target);
         self
     }
 
+    /// Set the distance to keep, in meters.
     pub fn at_distance(mut self, distance: f64) -> Self {
         self.action_builder = self.action_builder.at_distance(distance);
         self
     }
 
+    /// Set the start trigger of the event. Without it, the event starts at time 0.0.
     pub fn with_trigger(mut self, trigger: Trigger) -> Self {
         self.start_trigger = Some(trigger);
         self
     }
 
+    /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
         let private_action = self.action_builder.build_action()?;
         let story_private_action = convert_private_action_to_story(private_action);
@@ -609,6 +413,7 @@ pub struct DetachedSpeedProfileActionBuilder {
 }
 
 impl DetachedSpeedProfileActionBuilder {
+    /// Create a new builder for the entity with this name.
     pub fn new(entity_ref: &str) -> Self {
         Self {
             action_builder: crate::builder::actions::SpeedProfileActionBuilder::new()
@@ -618,21 +423,25 @@ impl DetachedSpeedProfileActionBuilder {
         }
     }
 
+    /// Set the event name.
     pub fn named(mut self, name: &str) -> Self {
         self.event_name = Some(name.to_string());
         self
     }
 
+    /// Add a speed profile entry that has a time and a speed.
     pub fn add_entry_direct(mut self, time: f64, speed: f64) -> Self {
         self.action_builder = self.action_builder.add_entry_direct(time, speed);
         self
     }
 
+    /// Set the start trigger of the event. Without it, the event starts at time 0.0.
     pub fn with_trigger(mut self, trigger: Trigger) -> Self {
         self.start_trigger = Some(trigger);
         self
     }
 
+    /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
         let private_action = self.action_builder.build_action()?;
         let story_private_action = convert_private_action_to_story(private_action);
@@ -662,6 +471,7 @@ pub struct DetachedAssignRouteActionBuilder {
 }
 
 impl DetachedAssignRouteActionBuilder {
+    /// Create a new builder for the entity with this name.
     pub fn new(entity_ref: &str) -> Self {
         Self {
             action_builder: crate::builder::actions::AssignRouteActionBuilder::new()
@@ -671,11 +481,13 @@ impl DetachedAssignRouteActionBuilder {
         }
     }
 
+    /// Set the event name.
     pub fn named(mut self, name: &str) -> Self {
         self.event_name = Some(name.to_string());
         self
     }
 
+    /// Use a route from a catalog.
     pub fn with_catalog_route(
         mut self,
         catalog_name: impl Into<String>,
@@ -687,11 +499,13 @@ impl DetachedAssignRouteActionBuilder {
         self
     }
 
+    /// Set the start trigger of the event. Without it, the event starts at time 0.0.
     pub fn with_trigger(mut self, trigger: Trigger) -> Self {
         self.start_trigger = Some(trigger);
         self
     }
 
+    /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
         let private_action = self.action_builder.build_action()?;
         let story_private_action = convert_private_action_to_story(private_action);
@@ -721,6 +535,7 @@ pub struct DetachedSynchronizeActionBuilder {
 }
 
 impl DetachedSynchronizeActionBuilder {
+    /// Create a new builder for the entity with this name.
     pub fn new(entity_ref: &str) -> Self {
         Self {
             action_builder: crate::builder::actions::SynchronizeActionBuilder::new()
@@ -730,31 +545,37 @@ impl DetachedSynchronizeActionBuilder {
         }
     }
 
+    /// Set the event name.
     pub fn named(mut self, name: &str) -> Self {
         self.event_name = Some(name.to_string());
         self
     }
 
+    /// Set the master entity.
     pub fn with_master(mut self, master: &str) -> Self {
         self.action_builder = self.action_builder.with_master(master);
         self
     }
 
+    /// Set the position of the master entity.
     pub fn master_position(mut self, position: Position) -> Self {
         self.action_builder = self.action_builder.master_position(position);
         self
     }
 
+    /// Set the position of the entity.
     pub fn entity_position(mut self, position: Position) -> Self {
         self.action_builder = self.action_builder.entity_position(position);
         self
     }
 
+    /// Set the start trigger of the event. Without it, the event starts at time 0.0.
     pub fn with_trigger(mut self, trigger: Trigger) -> Self {
         self.start_trigger = Some(trigger);
         self
     }
 
+    /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
         let private_action = self.action_builder.build_action()?;
         let story_private_action = convert_private_action_to_story(private_action);
@@ -784,6 +605,7 @@ pub struct DetachedVisibilityActionBuilder {
 }
 
 impl DetachedVisibilityActionBuilder {
+    /// Create a new builder for the entity with this name.
     pub fn new(entity_ref: &str) -> Self {
         Self {
             action_builder: crate::builder::actions::VisibilityActionBuilder::new()
@@ -793,31 +615,37 @@ impl DetachedVisibilityActionBuilder {
         }
     }
 
+    /// Set the event name.
     pub fn named(mut self, name: &str) -> Self {
         self.event_name = Some(name.to_string());
         self
     }
 
+    /// Make the entity visible.
     pub fn visible(mut self) -> Self {
         self.action_builder = self.action_builder.visible();
         self
     }
 
+    /// Make the entity not visible.
     pub fn invisible(mut self) -> Self {
         self.action_builder = self.action_builder.invisible();
         self
     }
 
+    /// Set if the graphics of the entity are visible.
     pub fn graphics(mut self, visible: bool) -> Self {
         self.action_builder = self.action_builder.graphics(visible);
         self
     }
 
+    /// Set the start trigger of the event. Without it, the event starts at time 0.0.
     pub fn with_trigger(mut self, trigger: Trigger) -> Self {
         self.start_trigger = Some(trigger);
         self
     }
 
+    /// Build the action and add its event to a detached maneuver builder.
     pub fn attach_to_detached(self, maneuver: &mut DetachedManeuverBuilder) -> BuilderResult<()> {
         let private_action = self.action_builder.build_action()?;
         let story_private_action = convert_private_action_to_story(private_action);
@@ -837,6 +665,30 @@ impl DetachedVisibilityActionBuilder {
         });
         Ok(())
     }
+}
+
+/// Build the event that the detached builders write for one private action.
+///
+/// The event has priority `override`. Without a start trigger, it starts at time 0.0.
+fn detached_event(
+    event_name: Option<String>,
+    default_event_name: &str,
+    action_name: &str,
+    start_trigger: Option<Trigger>,
+    private_action: crate::types::actions::wrappers::PrivateAction,
+) -> BuilderResult<Event> {
+    Ok(Event {
+        name: OSString::literal(event_name.unwrap_or_else(|| default_event_name.to_string())),
+        maximum_execution_count: None,
+        priority: Value::Literal(Priority::Override),
+        start_trigger: start_trigger.or_else(default_trigger),
+        actions: MinVec::new(vec![StoryAction {
+            name: OSString::literal(action_name.to_string()),
+            action: StoryActionChoice::PrivateAction(convert_private_action_to_story(
+                private_action,
+            )),
+        }])?,
+    })
 }
 
 // Helper function for default trigger
