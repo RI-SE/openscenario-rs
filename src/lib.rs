@@ -9,8 +9,14 @@
 //! and `speed="${target_speed}"` both parse and the reference is resolved later.
 //! Enum-valued attributes do not yet accept a parameter; see `docs/xsd_gaps.md`.
 //!
-//! Two features are off by default: `validation` adds schema validation and the
-//! semantic checks, `builder` adds programmatic construction.
+//! Three features are off by default. `validation` adds XSD schema validation with the
+//! embedded schema, and a report that joins the XSD findings with the findings of the
+//! semantic checks (`validation::validate_xml`). It needs the system library `libxml2`.
+//! `builder` adds programmatic construction. `analysis` adds a description of a scenario as
+//! data (`analysis::analyze_file`). The semantic checks themselves, `parser::validation`, are
+//! not behind a feature.
+//!
+//! The command-line tool `openscenario-cli` is a separate crate in the folder `cli/`.
 //!
 //! ```rust,no_run
 //! use openscenario_rs::{parse_file, Result, OpenScenarioDocumentType};

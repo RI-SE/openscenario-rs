@@ -14,14 +14,20 @@ the [type system guide](type_system_guide.md).
 openscenario-rs = "0.7.0"
 ```
 
-Neither optional feature is on by default:
+No optional feature is on by default:
 
 ```toml
-openscenario-rs = { version = "0.7.0", features = ["builder", "validation"] }
+openscenario-rs = { version = "0.7.0", features = ["builder", "validation", "analysis"] }
 ```
 
-`builder` enables programmatic construction; `validation` enables XSD schema validation and
-the `xosc-validate` binary. The crate requires Rust **1.90** or later.
+| Feature | What it adds | System library |
+|---|---|---|
+| `builder` | Programmatic construction of scenarios | none |
+| `validation` | XSD schema validation with the embedded schema, and the report of all findings | `libxml2` and `pkg-config` |
+| `analysis` | A description of a scenario as data, and a text report | none |
+
+The crate requires Rust **1.90** or later. The command-line tool is a separate crate,
+`openscenario-cli`. See [Command-line tool](#command-line-tool).
 
 ## Three kinds of document
 
@@ -348,27 +354,84 @@ Four layers exist and they answer different questions. Briefly:
 - **semantic validation** checks cross-references and constraints in a parsed document;
 - **per-type `validate()`** checks a single value or choice group.
 
-The schema validator in brief:
+The schema validator in brief. `XsdValidator::embedded()` uses the schema that is part of the
+crate. You do not need a schema file. `validate_xml` returns a `ValidationReport` with the XSD
+findings and the semantic findings of one document:
 
-```rust
+```rust,no_run
 use openscenario_rs::validation::XsdValidator;
 
-let mut validator = XsdValidator::from_schema_file("Schema/OpenSCENARIO.xsd")?;
-let errors = validator.validate_file("scenario.xosc")?;
+let mut validator = XsdValidator::embedded()?;
+let xml = std::fs::read_to_string("scenario.xosc")?;
+let report = validator.validate_xml(&xml)?;
 
-if errors.is_empty() {
-    println!("valid");
+if report.has_errors() {
+    for finding in &report.findings {
+        println!("{:?} {}: {}", finding.severity, finding.category, finding.message);
+    }
 }
+# Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-An empty vector means valid; `Err` is reserved for input that is not well-formed XML at all.
-The full treatment is in [validation_guide.md](validation_guide.md).
+`Err` means that the tool failed, for example that the schema does not load. A document with
+problems gives `Ok` with findings. The full treatment is in [validation_guide.md](validation_guide.md).
+The doc tests of `XsdValidator::embedded` and of `validation::validate_xml` check the code of this
+section with the compiler.
 
-From the command line:
+## Analysis
+
+The `analysis` feature describes a scenario as data. `analyze_file` reads a file and returns a
+`ScenarioAnalysis`. `format_text` writes it as a text report:
+
+```rust,no_run
+use openscenario_rs::analysis::{analyze_file, format_text};
+use std::path::Path;
+
+let analysis = analyze_file(Path::new("scenario.xosc"))?;
+println!("{}", format_text(&analysis));
+# Ok::<(), openscenario_rs::Error>(())
+```
+
+The result types derive `Serialize`, so `serde_json::to_string_pretty(&analysis)` gives JSON.
+The init, the acts, the execution flow and the timeline are fields of `StoryboardSummary`.
+The result types can change in a minor release until version 1.0. The doc test of the
+`analysis` module checks this example with the compiler.
+
+## Command-line tool
+
+`openscenario-cli` is in the folder `cli/`. Install it with `cargo install --path cli`, or run
+it with `nix run .#openscenario-cli -- <arguments>`. It has two commands.
 
 ```bash
-cargo run --bin xosc-validate --features validation -- scenario.xosc
+openscenario-cli inspect tests/data/cut_in_101_exam.xosc --quiet
+openscenario-cli validate tests/data/cut_in_101_exam.xosc --quiet
 ```
+
+The output of these two commands:
+
+```text
+tests/data/cut_in_101_exam.xosc: Scenario, 3 entities
+Summary: 1/1 files valid, 0 errors, 3 warnings
+```
+
+`inspect` prints the text report of `analysis::format_text`, or JSON with `--format json`. With
+`--quiet` it prints one line.
+
+`validate` takes one or more files, or folders with `--recursive`. It uses the embedded schema,
+or the schema from `--schema <path>`. It validates an explicit file whatever its extension.
+`--quiet` prints only the summary line, and has no effect with `--format json`. The JSON has the shape
+`{"summary": {"total", "valid", "invalid"}, "files": [{"path", "valid", "findings"}]}`.
+
+The exit codes of `validate` are:
+
+| Code | Meaning |
+|---|---|
+| 0 | No finding has the severity `Error`. Warnings do not change the code. |
+| 1 | One or more findings have the severity `Error`. |
+| 2 | The tool failed: a file is missing, the schema does not load, or the arguments are wrong. |
+
+You can gate a CI job on `$?` without a parse of the output. `inspect` exits with 0, or with 2 if
+the file is missing or does not parse.
 
 ## Error handling
 
@@ -394,15 +457,6 @@ match parse_file("scenario.xosc") {
 is usually what you want to print. See the [API reference](api_reference.md) for the full list
 of variants and their constructor helpers.
 
-## Command-line tools
-
-```bash
-cargo run --bin scenario_analyzer -- scenario.xosc
-cargo run --bin xosc-validate --features validation -- scenario.xosc
-```
-
-`xosc-validate` takes `--schema`, `--format human|json|junit`, `--recursive` and `--quiet`, and
-exits non-zero on failure so it can be gated in CI without parsing its output.
 
 ## Examples
 

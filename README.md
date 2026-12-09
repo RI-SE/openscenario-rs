@@ -17,7 +17,18 @@ A Rust library for parsing, validating, and manipulating [OpenSCENARIO](https://
 - Parameter resolution with mathematical expression support (`${param + 1}`)
 - Catalog loading and reference resolution
 - Optional builder API for programmatic scenario construction (`--features builder`)
-- CLI tools: `xosc-validate`, `scenario_analyzer`
+- Optional schema validation and scenario analysis (`--features validation`, `--features analysis`)
+- A command-line tool, `openscenario-cli`, with the commands `inspect` and `validate`
+
+### Cargo features
+
+No feature is on by default.
+
+| Feature | What it adds | System library |
+|---|---|---|
+| `builder` | `openscenario_rs::builder`: typestate construction of scenarios | none |
+| `validation` | `openscenario_rs::validation`: XSD check with the embedded schema, and the report of all findings | `libxml2` and `pkg-config` |
+| `analysis` | `openscenario_rs::analysis`: a description of a scenario as data, and a text report | none |
 
 ## Supported OpenSCENARIO version
 
@@ -45,7 +56,7 @@ open structural gap. Recent changes, including breaking ones, are in
 openscenario-rs = "0.7.0"
 ```
 
-Requires Rust 1.90 or later. Neither optional feature is enabled by default.
+Requires Rust 1.90 or later. No optional feature is on by default.
 
 ### Parsing
 
@@ -74,15 +85,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Analysis Tools
+### Command-line tool
+
+The crate `openscenario-cli` (folder `cli/`) has two commands. Install it from a clone of this
+repository, or run it with Nix:
 
 ```bash
-cargo run --bin scenario_analyzer -- scenario.xosc
-cargo run --bin xosc-validate --features validation -- scenario.xosc
+cargo install --path cli
+nix run .#openscenario-cli -- inspect scenario.xosc
 ```
 
-`xosc-validate` requires the `validation` feature and exits non-zero on failure, so it can be
-gated in CI without parsing its output.
+```bash
+openscenario-cli inspect scenario.xosc
+openscenario-cli validate scenario.xosc
+```
+
+`inspect` prints a description of the scenario. It takes `--format text|json` and `--quiet`.
+`validate` checks each file against the schema and the semantic rules. It takes `--recursive`,
+`--format human|json`, `--schema <path>` and `--quiet`.
+
+`validate` has three exit codes, so you can gate a CI job on `$?`:
+
+| Code | Meaning |
+|---|---|
+| 0 | No finding has the severity `Error`. Warnings do not change the code. |
+| 1 | One or more findings have the severity `Error`. |
+| 2 | The tool failed: a file is missing, the schema does not load, or the arguments are wrong. |
+
+`inspect` exits with 0, or with 2 if the file is missing or does not parse.
 
 ## Modules
 
@@ -91,13 +121,14 @@ gated in CI without parsing its output.
 - `catalog/`: catalog loading and reference resolution
 - `expression/`: expression evaluation
 - `builder/`: programmatic scenario construction (feature `builder`)
-- `validation/`: XSD schema validation (feature `validation`)
+- `validation/`: XSD schema validation and the report of all findings (feature `validation`)
+- `analysis/`: scenario analysis as data (feature `analysis`)
 
 ## Testing
 
 ```bash
 cargo test
-cargo test --features builder
+cargo test --all-features
 ```
 
 The full gate – formatting, clippy, both test suites and the four conformance passes – runs

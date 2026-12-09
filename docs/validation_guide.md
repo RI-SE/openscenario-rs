@@ -86,24 +86,68 @@ because libxml's `validate_document` does; this is not a design choice the crate
 without a temporary file, which is what the out-of-tree round-trip harness uses to check the
 crate's own output rather than only its input.
 
-### The `xosc-validate` binary
+### The report of all findings
 
-The same validator is available from the command line, and the binary requires the feature:
+`XsdValidator::validate_xml` and the free function `validation::validate_xml` run the XSD check and
+then the semantic check, and return one `ValidationReport`. Both are in `src/validation.rs`.
+
+```rust
+impl XsdValidator {
+    pub fn embedded() -> Result<Self>;
+    pub fn validate_xml(&mut self, xml: &str) -> Result<ValidationReport>;
+}
+pub fn validate_xml(xml: &str) -> Result<ValidationReport>;
+```
+
+`embedded()` builds a validator from the schema that is part of the crate, so the call reads no file.
+The free function parses the schema for each call. To validate many documents, build one
+validator and call the method.
+
+The order of the checks in `validate_xml`:
+
+1. The XSD check. Text that is not well-formed XML gives one `Error` finding of the source `Xsd`
+   with the category `NotWellFormed`.
+2. `parse_from_str`. If the text does not parse, the report gets one `Error` finding of the
+   source `Parse` with the category `ParseError`, and the semantic check does not run.
+3. `ScenarioValidator`. Each error becomes an `Error` finding, and each warning becomes a
+   `Warning` finding, of the source `Semantic`.
+
+`ValidationReport::has_errors()` is `true` if one finding has the severity `Error`. `Err` is only
+for a tool failure: the schema does not load. A `Finding` has `severity`, `source`, `category`,
+`line`, `column`, `location`, `message` and `suggestion`. `Severity`, `FindingSource`, `Finding`
+and `ValidationReport` are `#[non_exhaustive]` and derive `Serialize`.
+
+### The `openscenario-cli validate` command
+
+The command-line tool calls the report above for each file:
 
 ```bash
-cargo run --bin xosc-validate --features validation -- scenario.xosc
+openscenario-cli validate scenario.xosc
 ```
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `-s`, `--schema <PATH>` | `Schema/OpenSCENARIO.xsd` | Schema to validate against |
-| `-f`, `--format <FMT>` | `human` | `human`, `json` or `junit` |
-| `-r`, `--recursive` | off | Validate every `.xosc` under the given directories |
-| `-q`, `--quiet` | off | Print the summary only |
+| `-s`, `--schema <PATH>` | the embedded schema | Schema to validate against |
+| `-f`, `--format <FMT>` | `human` | `human` or `json` |
+| `-r`, `--recursive` | off | Validate every `.xosc` file under the given folders |
+| `-q`, `--quiet` | off | Print only the summary line. No effect with `json`. |
 
-It exits `0` on success, `1` on validation errors, `2` for a missing file, `3` for a schema
-problem and `99` on an internal error, so it can be gated on `$?` in CI without parsing its
-output.
+The exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | No finding has the severity `Error`. Warnings do not change the code. |
+| 1 | One or more findings have the severity `Error`. |
+| 2 | The tool failed: a file is missing, the schema does not load, or the arguments are wrong. |
+
+The command validates an explicit file whatever its extension. A path that does not exist gives exit
+code 2. You can gate a CI job on `$?` without a parse of the output. A file of this repository
+gives this output:
+
+```text
+$ openscenario-cli validate tests/data/cut_in_101_exam.xosc --quiet
+Summary: 1/1 files valid, 0 errors, 3 warnings
+```
 
 ## Semantic validation
 
@@ -233,9 +277,11 @@ Import the one matching the layer you are working in, and alias it if two are in
 
 ## Which layer to use
 
-For most work the answer is the XSD validator, and it is the only layer that can tell you
-whether a file conforms to the standard. Reach for the others when the question is genuinely
-different: the pre-check for a fast rejection of obvious garbage, the semantic validator when
+For most work the answer is the report of all findings (`validate_xml`). It runs the XSD
+validator and then the semantic validator. Only the XSD validator can tell you whether a file
+conforms to the standard. To run only the XSD check, use `XsdValidator::validate_str`.
+
+Reach for the other layers when the question is different: the pre-check for a fast rejection of obvious garbage, the semantic validator when
 the document is already known to conform and you want to know whether it makes sense, and the
 per-type methods when you are constructing values programmatically and want to fail early.
 

@@ -1,9 +1,11 @@
 //! XSD schema validation for OpenSCENARIO documents.
 //!
 //! Available with the `validation` cargo feature. This module owns the single copy of the
-//! libxml-backed schema-validation logic used both by the `xosc-validate` binary (which
-//! validates *input* files) and by out-of-tree harnesses that need to validate the crate's
-//! own *serialized output* — hence the in-memory [`XsdValidator::validate_str`] entry point.
+//! libxml-backed schema-validation logic used both by the `openscenario-cli validate` command
+//! (which validates *input* files) and by out-of-tree harnesses that need to validate the
+//! crate's own *serialized output* — hence the in-memory [`XsdValidator::validate_str`] entry
+//! point. [`validate_xml`] and [`XsdValidator::validate_xml`] join the XSD findings with the
+//! findings of the semantic checks in one [`ValidationReport`].
 //!
 //! The schema is parsed once when the validator is constructed and the resulting
 //! [`SchemaValidationContext`] is reused for every document, so validating a corpus does not
@@ -127,6 +129,15 @@ impl ValidationReport {
 ///
 /// `Err` means that the tool failed (the schema does not load). A document with problems gives
 /// `Ok` with findings.
+///
+/// ```rust
+/// use openscenario_rs::validation::{validate_xml, Severity};
+///
+/// let report = validate_xml("<OpenSCENARIO/>")?;
+/// assert!(report.has_errors());
+/// assert!(report.findings.iter().any(|f| f.severity == Severity::Error));
+/// # Ok::<(), openscenario_rs::Error>(())
+/// ```
 pub fn validate_xml(xml: &str) -> Result<ValidationReport> {
     XsdValidator::embedded()?.validate_xml(xml)
 }

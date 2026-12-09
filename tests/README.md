@@ -9,7 +9,7 @@ The process tests of the `openscenario-cli` crate live in `cli/tests/cli.rs`.
 
 ```bash
 cargo test                                    # everything not feature-gated
-cargo test --features builder,validation      # everything
+cargo test --all-features                     # everything: builder, validation and analysis
 cargo test --test xsd_validation_test         # one file
 cargo test roundtrip                          # by name
 ```

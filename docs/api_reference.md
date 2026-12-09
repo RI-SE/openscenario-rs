@@ -20,16 +20,17 @@ For narrative introductions see the [user guide](user_guide.md) and
 
 ## Features
 
-Neither feature is enabled by default.
+No feature is on by default.
 
-| Feature | Enables |
-|---|---|
-| `builder` | `openscenario_rs::builder`, the `ScenarioBuilder` re-export, and the `pedestrian_builder_demo` example |
-| `validation` | `openscenario_rs::validation` (`XsdValidator`) and the `xosc-validate` binary |
+| Feature | Enables | System library |
+|---|---|---|
+| `builder` | `openscenario_rs::builder`, the `ScenarioBuilder` re-export, and the `pedestrian_builder_demo` example | none |
+| `validation` | `openscenario_rs::validation`: `XsdValidator`, `validate_xml` and the report types | `libxml2` and `pkg-config` |
+| `analysis` | `openscenario_rs::analysis` | none |
 
 ```toml
 [dependencies]
-openscenario-rs = { version = "0.7.0", features = ["builder", "validation"] }
+openscenario-rs = { version = "0.7.0", features = ["builder", "validation", "analysis"] }
 ```
 
 ## Top-level functions
@@ -79,7 +80,8 @@ pub use builder::ScenarioBuilder;
 | `expression` | none | `${…}` tokenizing, parsing and evaluation |
 | `error` | none | `Error` and `Result` |
 | `builder` | `builder` | Typestate scenario construction |
-| `validation` | `validation` | libxml-backed XSD schema validation |
+| `validation` | `validation` | libxml-backed XSD schema validation and the report of all findings |
+| `analysis` | `analysis` | Scenario analysis as data, and a text report |
 
 ## The document root
 
@@ -235,7 +237,63 @@ at construction and reused, so a validator should be built once and looped over.
 `classify_error_type` returns one of `ElementNotAllowed`, `MissingRequired`, `InvalidValue`,
 `TypeMismatch` or `ValidationError`.
 
+### The report of all findings
+
+```rust
+impl XsdValidator {
+    pub fn embedded() -> Result<Self>;
+    pub fn validate_xml(&mut self, xml: &str) -> Result<ValidationReport>;
+}
+pub fn validate_xml(xml: &str) -> Result<ValidationReport>;
+
+pub struct ValidationReport { pub findings: Vec<Finding> }
+impl ValidationReport { pub fn has_errors(&self) -> bool; }
+
+pub struct Finding {
+    pub severity: Severity,
+    pub source: FindingSource,
+    pub category: String,
+    pub line: Option<u32>,
+    pub column: Option<u32>,
+    pub location: Option<String>,
+    pub message: String,
+    pub suggestion: Option<String>,
+}
+
+pub enum Severity { Error, Warning }
+pub enum FindingSource { Xsd, Parse, Semantic }
+```
+
+`embedded()` uses the schema that is part of the crate. `validate_xml` runs the XSD check, then
+`parse_from_str`, then `ScenarioValidator`. `Err` means that the schema does not load. All the
+new types are `#[non_exhaustive]` and derive `Serialize`.
+
 See the [validation guide](validation_guide.md) for how this relates to the other layers.
+
+## Analysis (feature `analysis`)
+
+```rust
+pub fn analyze_file(path: &Path) -> Result<ScenarioAnalysis>;
+pub fn analyze(document: &OpenScenario, base_dir: &Path) -> ScenarioAnalysis;
+pub fn format_text(analysis: &ScenarioAnalysis) -> String;
+```
+
+`analyze_file` reads and parses the file. A relative path in the document starts at the folder
+of the file. `analyze` takes a parsed document and the folder for relative paths. `format_text`
+writes the text report. A part of the document that the analysis cannot resolve is a value in
+the result, not an error. For example, a catalog entry that is not found gives a
+`CatalogResolutionDetail` with `success: false`.
+
+`ScenarioAnalysis` has the fields `document_type`, `header_info`, `entity_summary`,
+`storyboard_summary`, `parameter_info`, `catalog_info`, `expression_analysis`,
+`catalog_resolution` and `parameter_variation_analysis`. The init, the acts, the execution flow
+and the timeline are the fields `detailed_init`, `detailed_acts`, `execution_flow` and
+`timeline` of `StoryboardSummary`. The module re-exports all the types of
+`src/analysis/types.rs`. To list them, run `grep -h '^pub struct' src/analysis/types.rs`.
+
+**The result types are unstable until 1.0.** A minor release can add a field or a type. Each
+type is `#[non_exhaustive]`, derives `Debug`, `Clone`, `Serialize` and `Deserialize`, and has
+no `serde` attribute.
 
 ## Types
 
@@ -571,14 +629,16 @@ Validation: `BuilderValidatable`, `BuilderValidationContext`, `ValidationContext
 > `openscenario_rs::builder::entities`.
 
 
-## Binaries
+## Command-line tool
 
-| Binary | Required features | Purpose |
-|---|---|---|
-| `xosc-validate` | `validation` | Validate `.xosc` files against the XSD |
-| `scenario_analyzer` | none | Inspect and report on a scenario file |
+The crate `openscenario-cli` (folder `cli/`) holds the binary `openscenario-cli`. The library
+has no binary.
 
-```bash
-cargo run --bin xosc-validate --features validation -- scenario.xosc
-cargo run --bin scenario_analyzer -- scenario.xosc
-```
+| Command | Purpose |
+|---|---|
+| `openscenario-cli inspect <file> [--format text\|json] [--quiet]` | Describe a scenario. Calls `analysis::analyze_file`. |
+| `openscenario-cli validate <files…> [--recursive] [--format human\|json] [--schema <path>] [--quiet]` | Run `XsdValidator::validate_xml` on each file |
+
+`validate` exits with 0 if no finding has the severity `Error`. It exits with 1 if one or more
+findings have it. It exits with 2 if the tool fails: a missing file, a schema that does not
+load, or a usage error. See the [validation guide](validation_guide.md).

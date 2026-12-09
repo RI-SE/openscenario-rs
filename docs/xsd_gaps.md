@@ -17,8 +17,9 @@ The gates below live in a workspace member, not a sibling crate:
 
 ```
 openscenario-rs/            # workspace root
-├── Cargo.toml               # [workspace] members = ["conformance"]
+├── Cargo.toml               # [workspace] members = ["cli", "conformance"]
 ├── src/                     # this crate, openscenario-rs
+├── cli/                     # openscenario-cli: the inspect and validate commands
 └── conformance/              # openscenario-roundtrip-harness – the corpus and the five gates
 ```
 
@@ -28,7 +29,7 @@ the working tree rather than a published version. Every `cargo run -p openscenar
 --bin …` command on this page is run from the repo root. The corpus itself is not vendored (it is
 third-party content from three upstream repositories — two MPL-2.0, one EPL-2.0 — and this repo
 is GPL-3.0-only); fetch it once with `bash scripts/fetch-corpus.sh`. Nothing in the main crate is required to have the corpus present;
-the bundled `xosc-validate` binary validates individual files without it.
+`openscenario-cli validate` (the `cli/` crate) validates individual files without it.
 
 ## What the harness proves, and what it does not
 
@@ -367,7 +368,7 @@ Pass 4 started from a saturated position: both existing gates read zero, so neit
 could find anything more. The work was to build an instrument that could, then audit
 both directions of the XSD↔code mapping exhaustively.
 
-**A third gate.** `XsdValidator` was hoisted out of `tools/xosc_validate.rs` into
+**A third gate.** `XsdValidator` was hoisted out of the old `xosc-validate` binary into
 `src/validation.rs` behind a `validation` feature – which `lib.rs` had advertised for
 some time while `Cargo.toml` never defined it. The harness now validates the crate's own
 serialized output against the schema, closing the one bug class neither other gate can

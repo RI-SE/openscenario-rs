@@ -217,13 +217,14 @@ running them, see [docs/xsd_gaps.md](docs/xsd_gaps.md).
 
 ## Local schema validation
 
-Without the corpus, the bundled binary validates individual files:
+Without the corpus, `openscenario-cli` validates individual files:
 
 ```bash
-cargo run --bin xosc-validate --features validation -- tests/data/alks_scenario.xosc
+cargo run -p openscenario-cli -- validate tests/data/alks_scenario.xosc
 ```
 
-It takes `--recursive` for a directory and `--format json|junit` for machine-readable output.
+It takes `--recursive` for a folder and `--format json` for machine-readable output. It exits
+with 0, 1 or 2 (see the [validation guide](docs/validation_guide.md)).
 
 ## Commits and pull requests
 

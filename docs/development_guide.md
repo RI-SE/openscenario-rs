@@ -212,7 +212,7 @@ When modifying serialization behavior, always verify against the official schema
 **XSD Validation Testing**:
 ```bash
 # Validate a file against the bundled schema
-cargo run --bin xosc-validate --features validation -- tests/data/alks_scenario.xosc
+cargo run -p openscenario-cli -- validate tests/data/alks_scenario.xosc
 ```
 
 For a change's effect on the whole corpus, run the five gates in the `conformance` workspace
