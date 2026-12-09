@@ -580,7 +580,6 @@ dependencies = [
  "markup_fmt",
  "proptest",
  "quick-xml",
- "regex",
  "serde",
  "serde_json",
  "tempfile",
