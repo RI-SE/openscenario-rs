@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="3" date="2026-12-09T10:00:00" description="Analysis fixture: catalog references, parameters and expressions" author="openscenario-rs"/>
+  <ParameterDeclarations>
+    <ParameterDeclaration name="CatalogDir" parameterType="string" value="catalogs"/>
+    <ParameterDeclaration name="EgoSpeed" parameterType="double" value="25"/>
+    <ParameterDeclaration name="Lane" parameterType="int" value="2"/>
+  </ParameterDeclarations>
+  <CatalogLocations>
+    <VehicleCatalog>
+      <Directory path="$CatalogDir"/>
+    </VehicleCatalog>
+    <ControllerCatalog>
+      <Directory path="$CatalogDir"/>
+    </ControllerCatalog>
+  </CatalogLocations>
+  <RoadNetwork/>
+  <Entities>
+    <ScenarioObject name="Ego">
+      <CatalogReference catalogName="AnalysisVehicles" entryName="sedan">
+        <ParameterAssignments>
+          <ParameterAssignment parameterRef="Length" value="4.8"/>
+        </ParameterAssignments>
+      </CatalogReference>
+      <ObjectController>
+        <CatalogReference catalogName="AnalysisControllers" entryName="driver"/>
+      </ObjectController>
+    </ScenarioObject>
+    <ScenarioObject name="Ghost">
+      <CatalogReference catalogName="AnalysisVehicles" entryName="hovercraft"/>
+    </ScenarioObject>
+    <ScenarioObject name="Truck">
+      <Vehicle name="${$Lane * 10}" vehicleCategory="truck">
+        <BoundingBox>
+          <Center x="3" y="0" z="1.5"/>
+          <Dimensions width="2.5" length="10" height="3"/>
+        </BoundingBox>
+        <Performance maxSpeed="30" maxAcceleration="2" maxDeceleration="6"/>
+        <Axles>
+          <FrontAxle maxSteering="0.5" wheelDiameter="1" trackWidth="2" positionX="7" positionZ="0.5"/>
+          <RearAxle maxSteering="0" wheelDiameter="1" trackWidth="2" positionX="0" positionZ="0.5"/>
+        </Axles>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="Walker">
+      <Pedestrian name="${$Missing + 1}" pedestrianCategory="pedestrian" mass="80">
+        <BoundingBox>
+          <Center x="0" y="0" z="0.9"/>
+          <Dimensions width="0.5" length="0.5" height="1.8"/>
+        </BoundingBox>
+      </Pedestrian>
+    </ScenarioObject>
+    <ScenarioObject name="Cone">
+      <MiscObject name="cone" miscObjectCategory="obstacle" mass="2">
+        <BoundingBox>
+          <Center x="0" y="0" z="0.25"/>
+          <Dimensions width="0.3" length="0.3" height="0.5"/>
+        </BoundingBox>
+      </MiscObject>
+    </ScenarioObject>
+  </Entities>
+  <Storyboard>
+    <Init>
+      <Actions>
+        <Private entityRef="Ego">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <WorldPosition x="0" y="0"/>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+          <PrivateAction>
+            <LongitudinalAction>
+              <SpeedAction>
+                <SpeedActionDynamics dynamicsShape="step" value="0" dynamicsDimension="time"/>
+                <SpeedActionTarget>
+                  <AbsoluteTargetSpeed value="$EgoSpeed"/>
+                </SpeedActionTarget>
+              </SpeedAction>
+            </LongitudinalAction>
+          </PrivateAction>
+        </Private>
+      </Actions>
+    </Init>
+    <Story name="Story">
+      <Act name="Overtake">
+        <ManeuverGroup name="EgoGroup" maximumExecutionCount="1">
+          <Actors selectTriggeringEntities="false">
+            <EntityRef entityRef="Ego"/>
+            <EntityRef entityRef="Truck"/>
+          </Actors>
+          <Maneuver name="Accelerate">
+            <Event name="SpeedUp" priority="override">
+              <Action name="SpeedUpAction">
+                <PrivateAction>
+                  <LongitudinalAction>
+                    <SpeedAction>
+                      <SpeedActionDynamics dynamicsShape="linear" value="5" dynamicsDimension="time"/>
+                      <SpeedActionTarget>
+                        <AbsoluteTargetSpeed value="30"/>
+                      </SpeedActionTarget>
+                    </SpeedAction>
+                  </LongitudinalAction>
+                </PrivateAction>
+              </Action>
+              <StartTrigger>
+                <ConditionGroup>
+                  <Condition name="AfterTwoSeconds" delay="0" conditionEdge="rising">
+                    <ByValueCondition>
+                      <SimulationTimeCondition value="2" rule="greaterThan"/>
+                    </ByValueCondition>
+                  </Condition>
+                </ConditionGroup>
+              </StartTrigger>
+            </Event>
+          </Maneuver>
+        </ManeuverGroup>
+        <StartTrigger>
+          <ConditionGroup>
+            <Condition name="AtStart" delay="0" conditionEdge="none">
+              <ByValueCondition>
+                <SimulationTimeCondition value="0" rule="greaterThan"/>
+              </ByValueCondition>
+            </Condition>
+          </ConditionGroup>
+        </StartTrigger>
+      </Act>
+    </Story>
+    <StopTrigger/>
+  </Storyboard>
+</OpenSCENARIO>

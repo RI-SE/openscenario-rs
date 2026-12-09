@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="3" date="2026-12-09T10:00:00" description="Analysis fixture: parameter variation" author="openscenario-rs"/>
+  <ParameterValueDistribution>
+    <ScenarioFile filepath="scenario.xosc"/>
+    <Deterministic>
+      <DeterministicSingleParameterDistribution parameterName="EgoSpeed">
+        <DistributionSet>
+          <Element value="20"/>
+          <Element value="25"/>
+          <Element value="30"/>
+          <Element value="35"/>
+        </DistributionSet>
+      </DeterministicSingleParameterDistribution>
+      <DeterministicSingleParameterDistribution parameterName="Lane">
+        <DistributionRange stepWidth="5">
+          <Range lowerLimit="10" upperLimit="22"/>
+        </DistributionRange>
+      </DeterministicSingleParameterDistribution>
+      <DeterministicMultiParameterDistribution>
+        <ValueSetDistribution>
+          <ParameterValueSet>
+            <ParameterAssignment parameterRef="EgoSpeed" value="20"/>
+            <ParameterAssignment parameterRef="Lane" value="1"/>
+          </ParameterValueSet>
+        </ValueSetDistribution>
+      </DeterministicMultiParameterDistribution>
+    </Deterministic>
+  </ParameterValueDistribution>
+</OpenSCENARIO>

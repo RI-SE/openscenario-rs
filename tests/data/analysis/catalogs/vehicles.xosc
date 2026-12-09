@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="3" date="2026-12-09T10:00:00" description="Analysis fixture: vehicle catalog" author="openscenario-rs"/>
+  <Catalog name="AnalysisVehicles">
+    <Vehicle name="sedan" vehicleCategory="car" mass="1450">
+      <ParameterDeclarations>
+        <ParameterDeclaration name="Length" parameterType="double" value="4.5"/>
+      </ParameterDeclarations>
+      <BoundingBox>
+        <Center x="1.4" y="0" z="0.75"/>
+        <Dimensions width="1.9" length="$Length" height="1.4"/>
+      </BoundingBox>
+      <Performance maxSpeed="60" maxAcceleration="4" maxDeceleration="9"/>
+      <Axles>
+        <FrontAxle maxSteering="0.5" wheelDiameter="0.6" trackWidth="1.6" positionX="2.8" positionZ="0.3"/>
+        <RearAxle maxSteering="0" wheelDiameter="0.6" trackWidth="1.6" positionX="0" positionZ="0.3"/>
+        <AdditionalAxle maxSteering="0" wheelDiameter="0.6" trackWidth="1.6" positionX="-1" positionZ="0.3"/>
+      </Axles>
+    </Vehicle>
+  </Catalog>
+</OpenSCENARIO>

@@ -48,6 +48,8 @@
 #![allow(clippy::large_enum_variant)]
 
 // Module declarations
+#[cfg(feature = "analysis")]
+pub mod analysis;
 pub mod catalog;
 pub mod error;
 pub mod expression;

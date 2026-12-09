@@ -31,6 +31,7 @@ markup_fmt = "0.27"
 
 
 [features]
+analysis = []
 builder = []
 validation = ["dep:libxml"]
 

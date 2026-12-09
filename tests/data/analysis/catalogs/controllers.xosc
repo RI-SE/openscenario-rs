@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="3" date="2026-12-09T10:00:00" description="Analysis fixture: controller catalog" author="openscenario-rs"/>
+  <Catalog name="AnalysisControllers">
+    <Controller name="driver" controllerType="movement">
+      <Properties/>
+    </Controller>
+  </Catalog>
+</OpenSCENARIO>
