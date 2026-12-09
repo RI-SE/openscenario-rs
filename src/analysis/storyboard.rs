@@ -5,10 +5,11 @@ use super::maneuvers::ResolvedManeuvers;
 use super::types::*;
 use crate::types::actions::wrappers::GlobalAction;
 use crate::types::conditions::{ByValueConditionChoice, EntityCondition};
+use crate::types::environment::{road::RoadCondition, weather::Weather};
 use crate::types::positions::PositionChoice;
 use crate::types::scenario::init::{
-    EnvironmentActionChoice, GlobalActionChoice, Init, LongitudinalActionChoice,
-    PrivateActionChoice,
+    EnvironmentActionChoice, GlobalActionChoice, Init, LongitudinalAction,
+    LongitudinalActionChoice, PrivateActionChoice,
 };
 use crate::types::scenario::story::{ScenarioStory, StoryActionChoice, StoryPrivateActionChoice};
 use crate::types::scenario::triggers::{ConditionChoice, Trigger};
@@ -89,11 +90,8 @@ pub(super) fn analyze_init(init: &Init) -> DetailedInitAnalysis {
                 .time_of_day
                 .as_ref()
                 .map(|t| t.date_time.to_string()),
-            weather_description: environment.weather.as_ref().map(|w| format!("{:?}", w)),
-            road_conditions: environment
-                .road_condition
-                .as_ref()
-                .map(|r| format!("{:?}", r)),
+            weather_description: environment.weather.as_ref().map(weather_text),
+            road_conditions: environment.road_condition.as_ref().map(road_condition_text),
         });
     }
 
@@ -114,49 +112,10 @@ pub(super) fn analyze_init(init: &Init) -> DetailedInitAnalysis {
 
             match &action.action {
                 PrivateActionChoice::TeleportAction(teleport) => {
-                    let choice = &teleport.position.position;
-                    let (coordinates, heading) = match choice {
-                        PositionChoice::WorldPosition(p) => (
-                            Some(format!("X: {}, Y: {}", p.x, p.y)),
-                            p.h.as_ref().map(ToString::to_string),
-                        ),
-                        PositionChoice::LanePosition(p) => (
-                            Some(format!(
-                                "Road: {}, Lane: {}, S: {}",
-                                p.road_id, p.lane_id, p.s
-                            )),
-                            p.orientation
-                                .as_ref()
-                                .and_then(|o| o.h.as_ref())
-                                .map(ToString::to_string),
-                        ),
-                        _ => (None, None),
-                    };
-                    entity_init.position_info = Some(PositionInfo {
-                        position_type: position_type(choice).to_string(),
-                        coordinates,
-                        heading,
-                    });
+                    entity_init.position_info = Some(position_info(&teleport.position.position));
                 }
                 PrivateActionChoice::LongitudinalAction(longitudinal) => {
-                    let LongitudinalActionChoice::SpeedAction(speed) = &longitudinal.action else {
-                        continue;
-                    };
-                    let target = &speed.speed_action_target.target;
-                    if let Some(absolute) = target.as_absolute() {
-                        entity_init.speed_info = Some(SpeedInfo {
-                            speed_value: absolute.value.to_string(),
-                            speed_type: "Absolute".to_string(),
-                        });
-                    } else if let Some(relative) = target.as_relative() {
-                        entity_init.speed_info = Some(SpeedInfo {
-                            speed_value: format!(
-                                "{} (relative to {})",
-                                relative.value, relative.entity_ref
-                            ),
-                            speed_type: "Relative".to_string(),
-                        });
-                    }
+                    entity_init.speed_info = speed_info(longitudinal);
                 }
                 _ => {}
             }
@@ -166,6 +125,150 @@ pub(super) fn analyze_init(init: &Init) -> DetailedInitAnalysis {
     }
 
     analysis
+}
+
+/// The type, coordinates and heading of a position.
+pub(super) fn position_info(choice: &PositionChoice) -> PositionInfo {
+    let (coordinates, heading) = match choice {
+        PositionChoice::WorldPosition(p) => (
+            Some(format!("X: {}, Y: {}", p.x, p.y)),
+            p.h.as_ref().map(ToString::to_string),
+        ),
+        PositionChoice::LanePosition(p) => (
+            Some(format!(
+                "Road: {}, Lane: {}, S: {}",
+                p.road_id, p.lane_id, p.s
+            )),
+            p.orientation
+                .as_ref()
+                .and_then(|o| o.h.as_ref())
+                .map(ToString::to_string),
+        ),
+        _ => (None, None),
+    };
+    PositionInfo {
+        position_type: position_type(choice).to_string(),
+        coordinates,
+        heading,
+    }
+}
+
+/// The target speed of a speed action. Any other longitudinal action gives `None`.
+pub(super) fn speed_info(longitudinal: &LongitudinalAction) -> Option<SpeedInfo> {
+    let LongitudinalActionChoice::SpeedAction(speed) = &longitudinal.action else {
+        return None;
+    };
+    let target = &speed.speed_action_target.target;
+    if let Some(absolute) = target.as_absolute() {
+        Some(SpeedInfo {
+            speed_value: absolute.value.to_string(),
+            speed_type: "Absolute".to_string(),
+        })
+    } else {
+        target.as_relative().map(|relative| SpeedInfo {
+            speed_value: format!("{} (relative to {})", relative.value, relative.entity_ref),
+            speed_type: "Relative".to_string(),
+        })
+    }
+}
+
+/// The attributes of one element as `name value` pairs. An absent attribute gives no pair.
+fn attributes(pairs: &[(&str, Option<String>)]) -> Vec<String> {
+    pairs
+        .iter()
+        .filter_map(|(name, value)| value.as_ref().map(|v| format!("{name} {v}")))
+        .collect()
+}
+
+fn text<T: ToString>(value: &Option<T>) -> Option<String> {
+    value.as_ref().map(ToString::to_string)
+}
+
+/// The weather as plain text: the attributes with their schema names, then each child element
+/// with its own attributes in brackets.
+fn weather_text(weather: &Weather) -> String {
+    let mut parts = attributes(&[
+        ("cloudState", text(&weather.cloud_state)),
+        ("atmosphericPressure", text(&weather.atmospheric_pressure)),
+        ("temperature", text(&weather.temperature)),
+        (
+            "fractionalCloudCover",
+            text(&weather.fractional_cloud_cover),
+        ),
+    ]);
+    let mut child =
+        |name: &str, attrs: Vec<String>| parts.push(format!("{name} ({})", attrs.join(", ")));
+    if let Some(sun) = &weather.sun {
+        child(
+            "Sun",
+            attributes(&[
+                ("intensity", text(&sun.intensity)),
+                ("azimuth", Some(sun.azimuth.to_string())),
+                ("elevation", Some(sun.elevation.to_string())),
+                ("illuminance", text(&sun.illuminance)),
+            ]),
+        );
+    }
+    if let Some(fog) = &weather.fog {
+        child(
+            "Fog",
+            attributes(&[("visualRange", Some(fog.visual_range.to_string()))]),
+        );
+    }
+    if let Some(precipitation) = &weather.precipitation {
+        child(
+            "Precipitation",
+            attributes(&[
+                (
+                    "precipitationType",
+                    Some(precipitation.precipitation_type.to_string()),
+                ),
+                ("intensity", text(&precipitation.intensity)),
+                (
+                    "precipitationIntensity",
+                    text(&precipitation.precipitation_intensity),
+                ),
+            ]),
+        );
+    }
+    if let Some(wind) = &weather.wind {
+        child(
+            "Wind",
+            attributes(&[
+                ("direction", Some(wind.direction.to_string())),
+                ("speed", Some(wind.speed.to_string())),
+            ]),
+        );
+    }
+    if let Some(dome) = &weather.dome_image {
+        child(
+            "DomeImage",
+            attributes(&[
+                ("filepath", Some(dome.dome_file.filepath.clone())),
+                ("azimuthOffset", text(&dome.azimuth_offset)),
+            ]),
+        );
+    }
+    parts.join(", ")
+}
+
+/// The road condition as plain text: the attributes with their schema names.
+fn road_condition_text(road: &RoadCondition) -> String {
+    let mut parts = attributes(&[
+        (
+            "frictionScaleFactor",
+            Some(road.friction_scale_factor.to_string()),
+        ),
+        ("wetness", text(&road.wetness)),
+    ]);
+    if let Some(properties) = &road.properties {
+        parts.push(format!(
+            "Properties (Property {}, File {})",
+            properties.properties.len(),
+            properties.files.len()
+        ));
+    }
+    parts.join(", ")
 }
 
 /// The rule and the value of a value condition.

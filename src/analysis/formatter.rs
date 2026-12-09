@@ -102,10 +102,15 @@ pub fn format_text(analysis: &ScenarioAnalysis) -> String {
         output.push_str("═══════════════════════════════════════\n\n");
 
         output.push_str(&format!(
-            "Initialization Actions: {} global, {} private in {} entities\n",
+            "Initialization Actions: {} global, {} private in {} {}\n",
             storyboard.init_global_actions,
             storyboard.init_private_action_count,
-            storyboard.init_private_actions
+            storyboard.init_private_actions,
+            if storyboard.init_private_actions == 1 {
+                "entity"
+            } else {
+                "entities"
+            }
         ));
 
         output.push_str(&format!("Stories: {}\n", storyboard.stories_count));
@@ -268,7 +273,7 @@ pub fn format_text(analysis: &ScenarioAnalysis) -> String {
                                     vehicle_info.axle_count,
                                     vehicle_info
                                         .max_speed
-                                        .map_or("N/A".to_string(), |s| format!("{:.2} m/s", s))
+                                        .map_or("none".to_string(), |s| format!("{:.2} m/s", s))
                                 ));
                             }
                             if let Some(ped_info) = &resolved.pedestrian_info {
@@ -344,7 +349,7 @@ fn format_init_details(output: &mut String, init: &DetailedInitAnalysis) {
 
     if let Some(env) = &init.environment_setup {
         output.push_str("Environment:\n");
-        let na = |v: &Option<String>| v.clone().unwrap_or_else(|| "N/A".to_string());
+        let na = |v: &Option<String>| v.clone().unwrap_or_else(|| "none".to_string());
         output.push_str(&format!("  - Time of Day: {}\n", na(&env.time_of_day)));
         output.push_str(&format!("  - Weather: {}\n", na(&env.weather_description)));
         output.push_str(&format!(

@@ -153,13 +153,22 @@ pub(super) fn analyze_storyboard(
             let (action_type, position_info, speed_info) = match &private_action.action {
                 PrivateActionChoice::TeleportAction(teleport) => (
                     "TeleportAction",
-                    Some(format!("{:?}", teleport.position)),
+                    Some({
+                        let position = storyboard::position_info(&teleport.position.position);
+                        match position.coordinates {
+                            Some(coordinates) => {
+                                format!("{} ({})", position.position_type, coordinates)
+                            }
+                            None => position.position_type,
+                        }
+                    }),
                     None,
                 ),
                 PrivateActionChoice::LongitudinalAction(longitudinal) => (
                     "LongitudinalAction",
                     None,
-                    Some(format!("{:?}", longitudinal)),
+                    storyboard::speed_info(longitudinal)
+                        .map(|speed| format!("{} {}", speed.speed_type, speed.speed_value)),
                 ),
                 _ => ("Unknown", None, None),
             };

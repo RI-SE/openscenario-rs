@@ -98,23 +98,33 @@ fn check_scenario(a: &ScenarioAnalysis) {
         (1, 0, 1, 2, 1, 1, 1, 1, 1, 1)
     );
     assert_eq!(s.unique_actors, ["Ego", "Truck"]);
-    let init: Vec<(&str, &str, bool, bool)> = s
+    let init: Vec<(&str, &str, Option<&str>, Option<&str>)> = s
         .initialization_details
         .iter()
         .map(|i| {
             (
                 i.entity_name.as_str(),
                 i.action_type.as_str(),
-                i.position_info.is_some(),
-                i.speed_info.is_some(),
+                i.position_info.as_deref(),
+                i.speed_info.as_deref(),
             )
         })
         .collect();
     assert_eq!(
         init,
         [
-            ("Ego", "TeleportAction", true, false),
-            ("Ego", "LongitudinalAction", false, true)
+            (
+                "Ego",
+                "TeleportAction",
+                Some("WorldPosition (X: 0, Y: 0)"),
+                None
+            ),
+            (
+                "Ego",
+                "LongitudinalAction",
+                None,
+                Some("Absolute $EgoSpeed")
+            )
         ]
     );
     let act = &s.act_details[0];
@@ -427,7 +437,10 @@ fn check_storyboard(a: &ScenarioAnalysis) {
     let env = s.detailed_init.environment_setup.as_ref().unwrap();
     assert_eq!(env.time_of_day.as_deref(), Some("2026-06-01T12:00:00"));
     assert!(env.weather_description.is_none());
-    assert!(env.road_conditions.is_some());
+    assert_eq!(
+        env.road_conditions.as_deref(),
+        Some("frictionScaleFactor 1")
+    );
 
     // Acts of all stories, in document order; the execution order starts again in each story.
     let acts = &s.detailed_acts;
@@ -766,6 +779,7 @@ fn text_report_has_the_sections_and_values_of_each_fixture_in_order() {
                 "PARAMETER ANALYSIS",
                 "[3] Lane\n      Value: 2",
                 "STORYBOARD SUMMARY",
+                "private in 1 entity\n",
                 "Actors: Ego, Truck",
                 "CATALOG INFORMATION",
                 "Controller Catalog: true",
@@ -815,6 +829,8 @@ fn text_report_has_the_sections_and_values_of_each_fixture_in_order() {
                 "INITIALIZATION DETAILS",
                 "Position: LanePosition (Road: R1, Lane: -1, S: 10)",
                 "Time of Day: 2026-06-01T12:00:00",
+                "Weather: none\n",
+                "Road Conditions: frictionScaleFactor 1\n",
                 "ACT DETAILS",
                 "Act \"Brake\" (story \"Main\", order 2)",
                 "[group 1] Timeout (SimulationTimeCondition): greaterThan 30",
@@ -856,4 +872,31 @@ fn text_report_has_the_sections_and_values_of_each_fixture_in_order() {
             }
         }
     }
+}
+
+#[test]
+fn environment_text_names_the_schema_attributes_of_weather_and_road_condition() {
+    let xml = std::fs::read_to_string(fixture("storyboard.xosc"))
+        .unwrap()
+        .replace(
+            r#"<RoadCondition frictionScaleFactor="1"/>"#,
+            r#"<Weather temperature="20"><Sun azimuth="0.5" elevation="1"/><Precipitation precipitationType="rain" precipitationIntensity="2"/></Weather>
+              <RoadCondition frictionScaleFactor="0.8" wetness="moist"/>"#,
+        );
+    let document = openscenario_rs::parse_from_str(&xml).unwrap();
+    let analysis = openscenario_rs::analysis::analyze(&document, Path::new("."));
+    let env = analysis
+        .storyboard_summary
+        .unwrap()
+        .detailed_init
+        .environment_setup
+        .unwrap();
+    assert_eq!(
+        env.weather_description.as_deref(),
+        Some("temperature 20, Sun (azimuth 0.5, elevation 1), Precipitation (precipitationType rain, precipitationIntensity 2)")
+    );
+    assert_eq!(
+        env.road_conditions.as_deref(),
+        Some("frictionScaleFactor 0.8, wetness moist")
+    );
 }
