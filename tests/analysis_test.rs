@@ -748,3 +748,112 @@ fn analysis_json_has_the_top_level_keys_that_munin_reads() {
         ]
     );
 }
+
+/// A fixture name and the lines of its text report, in the order they must appear.
+/// Each section heading is followed by one value that only this fixture gives.
+type TextRow = (&'static str, &'static [&'static str]);
+
+#[test]
+fn text_report_has_the_sections_and_values_of_each_fixture_in_order() {
+    let rows: [TextRow; 4] = [
+        (
+            "scenario.xosc",
+            &[
+                "DOCUMENT OVERVIEW",
+                "Description: Analysis fixture: catalog references, parameters and expressions",
+                "ENTITY ANALYSIS",
+                "Catalog: AnalysisVehicles/sedan",
+                "PARAMETER ANALYSIS",
+                "[3] Lane\n      Value: 2",
+                "STORYBOARD SUMMARY",
+                "Actors: Ego, Truck",
+                "CATALOG INFORMATION",
+                "Controller Catalog: true",
+                "EXPRESSION RESOLUTION ANALYSIS",
+                "${$Lane * 10} → 20",
+                "CATALOG RESOLUTION ANALYSIS",
+                "Bounding Box: 4.80m × 1.90m × 1.40m (L×W×H)",
+                "INITIALIZATION DETAILS",
+                "Speed: Absolute $EgoSpeed",
+                "ACT DETAILS",
+                "Act \"Overtake\" (story \"Story\", order 1)",
+                "EXECUTION FLOW",
+                "SpeedUp - Event with 1 actions",
+                "TIMELINE",
+                "[1] Act: Overtake (Actors: Ego, Truck)",
+            ],
+        ),
+        (
+            "variation.xosc",
+            &[
+                "DOCUMENT OVERVIEW",
+                "Document Type: ParameterVariation",
+                "ENTITY ANALYSIS",
+                "Total Entities: 0",
+                "CATALOG INFORMATION",
+                "Has Catalog Locations: false",
+                "PARAMETER VARIATION ANALYSIS",
+                "Estimated Combinations: 12",
+                "Sample Values: 20, 25, 30",
+                "Range: 10 to 22 (step: 5)",
+            ],
+        ),
+        (
+            "storyboard.xosc",
+            &[
+                "DOCUMENT OVERVIEW",
+                "Description: Analysis fixture: init, acts, triggers and timeline",
+                "ENTITY ANALYSIS",
+                "[2] Lead (Vehicle)",
+                "PARAMETER ANALYSIS",
+                "[1] EgoSpeed\n      Value: 20",
+                "STORYBOARD SUMMARY",
+                "[3] Fade",
+                "CATALOG INFORMATION",
+                "EXPRESSION RESOLUTION ANALYSIS",
+                "Expressions Found: 0",
+                "INITIALIZATION DETAILS",
+                "Position: LanePosition (Road: R1, Lane: -1, S: 10)",
+                "Time of Day: 2026-06-01T12:00:00",
+                "ACT DETAILS",
+                "Act \"Brake\" (story \"Main\", order 2)",
+                "[group 1] Timeout (SimulationTimeCondition): greaterThan 30",
+                "EXECUTION FLOW",
+                "Side - Story with 1 acts",
+                "TIMELINE",
+                "[3] Act: Fade (Actors: Lead)",
+            ],
+        ),
+        (
+            "maneuvers.xosc",
+            &[
+                "DOCUMENT OVERVIEW",
+                "Description: Analysis fixture: maneuvers from a catalog",
+                "ENTITY ANALYSIS",
+                "STORYBOARD SUMMARY",
+                "[1] CutInAct",
+                "CATALOG INFORMATION",
+                "CATALOG RESOLUTION ANALYSIS",
+                "✗ Entity: Mixed (Catalog: AnalysisManeuvers/missing)",
+                "ACT DETAILS",
+                "Maneuver \"cutIn\"",
+                "EXECUTION FLOW",
+                "Honk - Maneuver with 1 events",
+                "TIMELINE",
+                "[1] Act: CutInAct (Actors: Ego)",
+            ],
+        ),
+    ];
+    for (name, expected) in rows {
+        let analysis =
+            analyze_file(&fixture(name)).unwrap_or_else(|e| panic!("{name} does not analyze: {e}"));
+        let text = format_text(&analysis);
+        let mut from = 0;
+        for needle in expected {
+            match text[from..].find(needle) {
+                Some(at) => from += at + needle.len(),
+                None => panic!("{name}: `{needle}` is missing after byte {from} of:\n{text}"),
+            }
+        }
+    }
+}
