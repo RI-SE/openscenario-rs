@@ -27,7 +27,7 @@
 //!
 //! [`cases`] is a **hand-maintained list** — say it plainly, because an unmaintained list is
 //! just a fourth proxy. What keeps it honest is [`every_default_in_src_is_classified`]: it
-//! scans `src/` for every `#[derive(..., Default, ...)]` and `impl Default for`, and fails
+//! scans `src/` for every `#[derive(..., Default, ...)]` and `impl Default for` on a public type, and fails
 //! unless each type it finds appears either in this registry or in [`NOT_XSD_BACKED`] with a
 //! reason. Adding a `Default` anywhere in `src/` therefore breaks the build until it has been
 //! classified. Counts are asserted too, the way `tests/enum_wire_names_test.rs` does for the
@@ -321,9 +321,17 @@ fn every_defaulted_xsd_type_serializes_to_schema_valid_xml() {
 /// the same guard `tests/enum_wire_names_test.rs` puts on the 37 enum tables.
 const EXPECTED_CASES: usize = 29;
 
-/// Every `Default` site the source scan finds, as `(type name, file)`.
+/// Every `Default` site the source scan finds for a **public** type, as `(type name, file)`.
+///
+/// Only a type declared `pub struct` or `pub enum` can be a schema type. A private type, or a
+/// `pub(crate)` or `pub(super)` one, is a helper that has no XSD meaning, so the scan skips it.
+/// This is an exclusion by visibility, not an allow-list: a new private helper needs no entry
+/// here, and a new public type is still caught. A name that is declared public in one module and
+/// private in another stays in the scan.
 fn scan_src_for_default_impls() -> BTreeMap<String, BTreeSet<String>> {
     let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut public_types: BTreeSet<String> = BTreeSet::new();
+    let mut private_types: BTreeSet<String> = BTreeSet::new();
     let mut stack = vec![Path::new("src").to_path_buf()];
     while let Some(dir) = stack.pop() {
         for entry in std::fs::read_dir(&dir).expect("src/ must be readable") {
@@ -340,6 +348,13 @@ fn scan_src_for_default_impls() -> BTreeMap<String, BTreeSet<String>> {
             let lines: Vec<&str> = text.lines().collect();
             for (i, line) in lines.iter().enumerate() {
                 let trimmed = line.trim_start();
+                if let Some((name, is_public)) = declared_type(trimmed) {
+                    if is_public {
+                        public_types.insert(name);
+                    } else {
+                        private_types.insert(name);
+                    }
+                }
                 if let Some(rest) = trimmed.strip_prefix("impl Default for ") {
                     let name: String = rest
                         .chars()
@@ -390,7 +405,32 @@ fn scan_src_for_default_impls() -> BTreeMap<String, BTreeSet<String>> {
             }
         }
     }
+    found.retain(|name, _| public_types.contains(name) || !private_types.contains(name));
     found
+}
+
+/// The name of the type that a `struct` or `enum` declaration line declares, and whether the
+/// declaration is a bare `pub` (not `pub(crate)`, `pub(super)` or `pub(in ..)`).
+fn declared_type(line: &str) -> Option<(String, bool)> {
+    let (rest, is_public) = match line.strip_prefix("pub ") {
+        Some(rest) => (rest, true),
+        None => (line, false),
+    };
+    let rest = if is_public {
+        rest
+    } else if line.starts_with("pub(") {
+        line.split_once(") ")?.1
+    } else {
+        rest
+    };
+    let rest = rest
+        .strip_prefix("struct ")
+        .or_else(|| rest.strip_prefix("enum "))?;
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect();
+    (!name.is_empty()).then_some((name, is_public))
 }
 
 /// The registry is hand-maintained; this is the mechanism that stops it drifting.
