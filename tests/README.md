@@ -156,8 +156,9 @@ still succeeds – a passing round trip means *stable*, not *lossless*. See
 [docs/xsd_gaps.md](../docs/xsd_gaps.md) for what the gates actually prove and
 [CONTRIBUTING.md](../CONTRIBUTING.md) for how to run them.
 
-`src/` line coverage exercised by `tests/` plus the inline `#[cfg(test)]` modules, measured with
-`builder` and `validation` instrumented, is 82.46% (6372/7727 lines). The weakest owners sit in
+`src/` line coverage from `tests/` and the inline `#[cfg(test)]` modules is 76.83% (6826/8884 lines)
+at commit `a511677`. Measure it with `analysis`, `builder` and `validation` instrumented:
+`cargo tarpaulin -p openscenario-rs --features "analysis builder validation" --lib --tests`. The weakest owners sit in
 the builder module and the stand-alone validator, not in the wire-format code this directory
 otherwise exercises closely:
 
