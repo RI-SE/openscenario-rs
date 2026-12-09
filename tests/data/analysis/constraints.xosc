@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="3" date="2026-12-09T12:00:00" description="Analysis fixture: a constraint value that uses a later declaration" author="openscenario-rs"/>
+  <ParameterDeclarations>
+    <ParameterDeclaration name="Speed" parameterType="double" value="20">
+      <ConstraintGroup>
+        <ValueConstraint rule="lessThan" value="${$Limit * 2}"/>
+      </ConstraintGroup>
+    </ParameterDeclaration>
+    <ParameterDeclaration name="Limit" parameterType="double" value="50"/>
+  </ParameterDeclarations>
+  <CatalogLocations/>
+  <RoadNetwork/>
+  <Entities/>
+  <Storyboard>
+    <Init>
+      <Actions/>
+    </Init>
+    <StopTrigger/>
+  </Storyboard>
+</OpenSCENARIO>

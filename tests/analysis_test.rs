@@ -793,17 +793,46 @@ fn check_expressions(a: &ScenarioAnalysis) {
     );
 }
 
+/// A constraint value sees all declarations of its `ParameterDeclarations`, also the ones
+/// after its own declaration.
+fn check_constraints(a: &ScenarioAnalysis) {
+    let x = a.expression_analysis.as_ref().unwrap();
+    assert_eq!(
+        (
+            x.expressions_found,
+            x.expressions_resolved,
+            x.expressions_failed
+        ),
+        (1, 1, 0)
+    );
+    let example = &x.resolution_examples[0];
+    assert_eq!(
+        (
+            example.original.as_str(),
+            example.resolved.as_str(),
+            example.location.as_str()
+        ),
+        (
+            "${$Limit * 2}",
+            "100",
+            "/OpenSCENARIO/ParameterDeclarations/ParameterDeclaration[@name='Speed']\
+             /ConstraintGroup/ValueConstraint/@value"
+        )
+    );
+}
+
 /// A fixture name and the assertions on its analysis.
 type Row = (&'static str, fn(&ScenarioAnalysis));
 
 #[test]
 fn analysis_reports_the_values_of_each_fixture() {
-    let rows: [Row; 5] = [
+    let rows: [Row; 6] = [
         ("scenario.xosc", check_scenario),
         ("variation.xosc", check_variation),
         ("storyboard.xosc", check_storyboard),
         ("maneuvers.xosc", check_maneuvers),
         ("expressions.xosc", check_expressions),
+        ("constraints.xosc", check_constraints),
     ];
     for (name, check) in rows {
         let analysis =

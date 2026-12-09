@@ -144,6 +144,10 @@ fn scan_xml(xml: &str) -> Option<ExpressionAnalysisInfo> {
     let mut reader = Reader::from_str(xml);
     let mut scope = ParameterScope::new();
     let mut open: Vec<OpenElement> = Vec::new();
+    // The elements inside a `ParameterDeclaration` (its constraint groups). They are uses, so
+    // they see all declarations of the `ParameterDeclarations`: the walk evaluates them at the
+    // end of that element, as the parser does.
+    let mut deferred: Vec<(BytesStart<'static>, String)> = Vec::new();
     let mut scan = Scan {
         failures: Vec::new(),
         successes: Vec::new(),
@@ -154,8 +158,16 @@ fn scan_xml(xml: &str) -> Option<ExpressionAnalysisInfo> {
             Event::Start(element) => (element, false),
             Event::Empty(element) => (element, true),
             Event::End(_) => {
-                if open.pop()?.has_frame {
+                let closed = open.pop()?;
+                if closed.has_frame {
                     scope.pop_frame().ok()?;
+                }
+                if closed.name == "ParameterDeclarations" {
+                    for (element, path) in deferred.drain(..) {
+                        if !scan.record(&element, &path, &scope) {
+                            return None;
+                        }
+                    }
                 }
                 continue;
             }
@@ -181,7 +193,9 @@ fn scan_xml(xml: &str) -> Option<ExpressionAnalysisInfo> {
             .map(|e| e.segment.as_str())
             .chain([segment.as_str()])
             .fold(String::new(), |path, segment| path + "/" + segment);
-        if !scan.record(&element, &path, &scope) {
+        if open.iter().any(|e| e.name == "ParameterDeclaration") {
+            deferred.push((element.clone().into_owned(), path));
+        } else if !scan.record(&element, &path, &scope) {
             return None;
         }
 
