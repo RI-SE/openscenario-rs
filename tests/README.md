@@ -1,8 +1,9 @@
 # Integration tests
 
-64 integration test files covering parsing, serialization, cardinality, choice-group wire
-format, schema conformance and the builder API. Unit tests live inline in `src/` alongside the
-code they exercise; this directory holds the tests that go through the public API.
+65 integration test files covering parsing, serialization, cardinality, choice-group wire
+format, schema conformance, the analysis API and the builder API. Unit tests live inline in `src/`
+alongside the code they exercise; this directory holds the tests that go through the public API.
+The process tests of the `openscenario-cli` crate live in `cli/tests/cli.rs`.
 
 ## Running
 
@@ -25,7 +26,7 @@ neighbors rather than in a new file.
 | `choice_wrappers_roundtrip_test.rs` | Round trip for `#[serde(rename = "$value")]` choice wrappers; a new flattened choice belongs here first. |
 | `choice_wrapper_sequences_test.rs` | Sequences nested below a `$value` choice wrapper |
 | `choice_wrapper_value_sequences_test.rs` | Sequences below the element wrappers that host an `xsd:choice` |
-| `movement_control_choice_test.rs` | Cardinality of the movement and controller choice groups, largest file by test count |
+| `movement_control_choice_test.rs` | Cardinality of the movement and controller choice groups, largest file by size |
 | `appearance_choice_cardinality_test.rs` | Cardinality of the appearance choice groups |
 | `action_and_environment_choice_cardinality_test.rs` | `NamedAction` / `EnvironmentAction` choice cardinality |
 | `condition_choice_cardinality_test.rs` | Condition and trigger choice groups |
@@ -66,6 +67,7 @@ neighbors rather than in a new file.
 |---|---|
 | `xsd_validation_test.rs` | Wire-level fixes for two XSD shapes |
 | `default_schema_validity_test.rs` | Every XSD-backed `Default` impl, serialized and validated against the schema (requires `--features validation`) |
+| `validation_report_test.rs` | The combined report of the XSD check and the semantic check, through the embedded schema (requires `--features validation`) |
 
 **Parsing**
 
@@ -93,6 +95,12 @@ neighbors rather than in a new file.
 | `catalog_root_agreement_test.rs` | The two types that can parse a catalog document from its root |
 | `catalog_system_test.rs` | Catalog files through the crate's file-level entry points |
 | `vehicle_components_test.rs` | Vehicle bounding-box geometry behaviour |
+
+**Analysis** (requires `--features analysis`)
+
+| File | Covers |
+|---|---|
+| `analysis_test.rs` | The `analysis` API (`analyze_file`) on the fixtures in `tests/data/analysis/`, one row for each fixture |
 
 **Distributions**
 
