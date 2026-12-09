@@ -5,7 +5,9 @@
 
 #![cfg(feature = "analysis")]
 
-use openscenario_rs::analysis::{analyze_file, ScenarioAnalysis};
+use openscenario_rs::analysis::{
+    analyze_file, ConditionAnalysis, DetailedEventAnalysis, ScenarioAnalysis,
+};
 use std::path::Path;
 
 fn fixture(name: &str) -> std::path::PathBuf {
@@ -327,14 +329,297 @@ fn check_variation(a: &ScenarioAnalysis) {
     assert!(pv.stochastic_analysis.is_none());
 }
 
+/// Rows of `(group, name, type, trigger value)` for a list of conditions.
+fn conditions(list: &[ConditionAnalysis]) -> Vec<(usize, &str, &str, Option<&str>)> {
+    list.iter()
+        .map(|c| {
+            (
+                c.condition_group,
+                c.condition_name.as_str(),
+                c.condition_type.as_str(),
+                c.trigger_value.as_deref(),
+            )
+        })
+        .collect()
+}
+
+fn check_storyboard(a: &ScenarioAnalysis) {
+    let s = a.storyboard_summary.as_ref().unwrap();
+    assert_eq!(
+        (
+            s.init_actions_count,
+            s.init_global_actions,
+            s.init_private_actions,
+            s.stories_count,
+            s.acts_count,
+            s.maneuver_groups_count,
+            s.maneuvers_count,
+            s.events_count,
+            s.actions_count
+        ),
+        (3, 1, 2, 2, 3, 4, 4, 4, 4)
+    );
+
+    // Init: one entry for each `Private`, with every action of it, in document order.
+    let init = &s.detailed_init.entity_initializations;
+    let rows: Vec<_> = init
+        .iter()
+        .map(|e| {
+            let position = e.position_info.as_ref().unwrap();
+            let speed = e.speed_info.as_ref().unwrap();
+            (
+                e.entity_name.as_str(),
+                position.position_type.as_str(),
+                position.coordinates.as_deref(),
+                position.heading.as_deref(),
+                speed.speed_type.as_str(),
+                speed.speed_value.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (
+                "Ego",
+                "LanePosition",
+                Some("Road: R1, Lane: -1, S: 10"),
+                Some("0.1"),
+                "Absolute",
+                "$EgoSpeed"
+            ),
+            (
+                "Lead",
+                "WorldPosition",
+                Some("X: 50, Y: -1.5"),
+                Some("0"),
+                "Relative",
+                "-5 (relative to Ego)"
+            ),
+        ]
+    );
+    let actions: Vec<Vec<(&str, &str)>> = init
+        .iter()
+        .map(|e| {
+            e.actions
+                .iter()
+                .map(|x| (x.action_type.as_str(), x.action_category.as_str()))
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        actions,
+        [
+            vec![
+                ("TeleportAction", "Movement"),
+                ("LongitudinalAction", "Movement")
+            ],
+            vec![
+                ("TeleportAction", "Movement"),
+                ("LongitudinalAction", "Movement"),
+                ("VisibilityAction", "Appearance")
+            ],
+        ]
+    );
+    let env = s.detailed_init.environment_setup.as_ref().unwrap();
+    assert_eq!(env.time_of_day.as_deref(), Some("2026-06-01T12:00:00"));
+    assert!(env.weather_description.is_none());
+    assert!(env.road_conditions.is_some());
+
+    // Acts of all stories, in document order; the execution order starts again in each story.
+    let acts = &s.detailed_acts;
+    let names: Vec<(&str, &str, u32)> = acts
+        .iter()
+        .map(|x| {
+            (
+                x.story_name.as_str(),
+                x.act_name.as_str(),
+                x.execution_order,
+            )
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Main", "Approach", 1),
+            ("Main", "Brake", 2),
+            ("Side", "Fade", 1)
+        ]
+    );
+    assert_eq!(
+        conditions(&acts[0].start_conditions),
+        [(
+            0,
+            "AtStart",
+            "SimulationTimeCondition",
+            Some("greaterThan 0")
+        )]
+    );
+    assert!(acts[0].stop_conditions.is_empty());
+    // Two condition groups: the trigger fires when one of them is true.
+    assert_eq!(
+        conditions(&acts[1].start_conditions),
+        [
+            (
+                0,
+                "ApproachDone",
+                "StoryboardElementStateCondition",
+                Some("act Approach endTransition")
+            ),
+            (
+                1,
+                "Timeout",
+                "SimulationTimeCondition",
+                Some("greaterThan 30")
+            ),
+        ]
+    );
+    assert_eq!(
+        conditions(&acts[1].stop_conditions),
+        [(
+            0,
+            "LateEnough",
+            "SimulationTimeCondition",
+            Some("greaterThan 60")
+        )]
+    );
+    assert!(acts[2].start_conditions.is_empty());
+
+    let groups: Vec<(&str, &[String], Option<u32>)> = acts[0]
+        .maneuver_groups
+        .iter()
+        .map(|g| {
+            (
+                g.group_name.as_str(),
+                g.actors.as_slice(),
+                g.maximum_execution_count,
+            )
+        })
+        .collect();
+    assert_eq!(
+        groups,
+        [
+            ("ApproachGroup", &["Ego".to_string()][..], Some(1)),
+            (
+                "LeadGroup",
+                &["Lead".to_string(), "Ego".to_string()][..],
+                Some(2)
+            ),
+        ]
+    );
+    let lane_change = &acts[0].maneuver_groups[0].maneuvers[0];
+    assert_eq!(lane_change.maneuver_name, "ChangeLane");
+    let event = &lane_change.events[0];
+    assert_eq!(
+        (event.event_name.as_str(), event.priority.as_str()),
+        ("LaneChange", "override")
+    );
+    assert_eq!(
+        conditions(&event.start_conditions),
+        [(0, "EgoFastEnough", "SpeedCondition", None)]
+    );
+    let event_actions = |e: &DetailedEventAnalysis| -> Vec<(String, String, String)> {
+        e.actions
+            .iter()
+            .map(|x| {
+                (
+                    x.action_name.clone(),
+                    x.action_type.clone(),
+                    x.action_category.clone(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        event_actions(event),
+        [(
+            "LaneChangeLeft".into(),
+            "LateralAction".into(),
+            "Movement".into()
+        )]
+    );
+    let honk = &acts[0].maneuver_groups[1].maneuvers[0].events[0];
+    assert_eq!(honk.priority, "parallel");
+    assert!(honk.start_conditions.is_empty());
+    assert_eq!(
+        event_actions(honk),
+        [(
+            "HonkCommand".into(),
+            "UserDefinedAction".into(),
+            "Custom".into()
+        )]
+    );
+
+    // Execution flow: story, act, maneuver group, maneuver and event, depth first.
+    let flow: Vec<(u32, &str)> = s
+        .execution_flow
+        .iter()
+        .map(|f| (f.level, f.step_name.as_str()))
+        .collect();
+    assert_eq!(
+        flow,
+        [
+            (0, "Main"),
+            (1, "Approach"),
+            (2, "ApproachGroup"),
+            (3, "ChangeLane"),
+            (4, "LaneChange"),
+            (2, "LeadGroup"),
+            (3, "Signal"),
+            (4, "Honk"),
+            (1, "Brake"),
+            (2, "BrakeGroup"),
+            (3, "HardBrake"),
+            (4, "Stop"),
+            (0, "Side"),
+            (1, "Fade"),
+            (2, "FadeGroup"),
+            (3, "Hide"),
+            (4, "Vanish"),
+        ]
+    );
+    assert_eq!(
+        s.execution_flow[5].description,
+        "ManeuverGroup with 1 maneuvers for 2 actors"
+    );
+
+    // Timeline: one step for each act, numbered over all stories; each actor once.
+    let timeline: Vec<(u32, &str, &str, &[String])> = s
+        .timeline
+        .iter()
+        .map(|t| {
+            (
+                t.step_order,
+                t.step_name.as_str(),
+                t.step_type.as_str(),
+                t.actors_involved.as_slice(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        timeline,
+        [
+            (
+                1,
+                "Approach",
+                "Act",
+                &["Ego".to_string(), "Lead".to_string()][..]
+            ),
+            (2, "Brake", "Act", &["Lead".to_string()][..]),
+            (3, "Fade", "Act", &["Lead".to_string()][..]),
+        ]
+    );
+}
+
 /// A fixture name and the assertions on its analysis.
 type Row = (&'static str, fn(&ScenarioAnalysis));
 
 #[test]
 fn analysis_reports_the_values_of_each_fixture() {
-    let rows: [Row; 2] = [
+    let rows: [Row; 3] = [
         ("scenario.xosc", check_scenario),
         ("variation.xosc", check_variation),
+        ("storyboard.xosc", check_storyboard),
     ];
     for (name, check) in rows {
         let analysis =

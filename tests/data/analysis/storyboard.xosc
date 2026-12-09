@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="3" date="2026-12-09T12:00:00" description="Analysis fixture: init, acts, triggers and timeline" author="openscenario-rs"/>
+  <ParameterDeclarations>
+    <ParameterDeclaration name="EgoSpeed" parameterType="double" value="20"/>
+  </ParameterDeclarations>
+  <CatalogLocations/>
+  <RoadNetwork/>
+  <Entities>
+    <ScenarioObject name="Ego">
+      <Vehicle name="car" vehicleCategory="car">
+        <BoundingBox>
+          <Center x="1.5" y="0" z="0.8"/>
+          <Dimensions width="1.8" length="4.5" height="1.5"/>
+        </BoundingBox>
+        <Performance maxSpeed="50" maxAcceleration="5" maxDeceleration="9"/>
+        <Axles>
+          <FrontAxle maxSteering="0.5" wheelDiameter="0.6" trackWidth="1.6" positionX="2.8" positionZ="0.3"/>
+          <RearAxle maxSteering="0" wheelDiameter="0.6" trackWidth="1.6" positionX="0" positionZ="0.3"/>
+        </Axles>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="Lead">
+      <Vehicle name="van" vehicleCategory="van">
+        <BoundingBox>
+          <Center x="2" y="0" z="1"/>
+          <Dimensions width="2" length="5.5" height="2.2"/>
+        </BoundingBox>
+        <Performance maxSpeed="40" maxAcceleration="3" maxDeceleration="8"/>
+        <Axles>
+          <FrontAxle maxSteering="0.5" wheelDiameter="0.7" trackWidth="1.7" positionX="3.5" positionZ="0.35"/>
+          <RearAxle maxSteering="0" wheelDiameter="0.7" trackWidth="1.7" positionX="0" positionZ="0.35"/>
+        </Axles>
+      </Vehicle>
+    </ScenarioObject>
+  </Entities>
+  <Storyboard>
+    <Init>
+      <Actions>
+        <GlobalAction>
+          <EnvironmentAction>
+            <Environment name="Noon">
+              <TimeOfDay animation="false" dateTime="2026-06-01T12:00:00"/>
+              <RoadCondition frictionScaleFactor="1"/>
+            </Environment>
+          </EnvironmentAction>
+        </GlobalAction>
+        <Private entityRef="Ego">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <LanePosition roadId="R1" laneId="-1" s="10">
+                  <Orientation h="0.1"/>
+                </LanePosition>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+          <PrivateAction>
+            <LongitudinalAction>
+              <SpeedAction>
+                <SpeedActionDynamics dynamicsShape="step" value="0" dynamicsDimension="time"/>
+                <SpeedActionTarget>
+                  <AbsoluteTargetSpeed value="$EgoSpeed"/>
+                </SpeedActionTarget>
+              </SpeedAction>
+            </LongitudinalAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="Lead">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <WorldPosition x="50" y="-1.5" h="0"/>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+          <PrivateAction>
+            <LongitudinalAction>
+              <SpeedAction>
+                <SpeedActionDynamics dynamicsShape="step" value="0" dynamicsDimension="time"/>
+                <SpeedActionTarget>
+                  <RelativeTargetSpeed entityRef="Ego" value="-5" speedTargetValueType="delta" continuous="false"/>
+                </SpeedActionTarget>
+              </SpeedAction>
+            </LongitudinalAction>
+          </PrivateAction>
+          <PrivateAction>
+            <VisibilityAction graphics="true" traffic="true" sensors="true"/>
+          </PrivateAction>
+        </Private>
+      </Actions>
+    </Init>
+    <Story name="Main">
+      <Act name="Approach">
+        <ManeuverGroup name="ApproachGroup" maximumExecutionCount="1">
+          <Actors selectTriggeringEntities="false">
+            <EntityRef entityRef="Ego"/>
+          </Actors>
+          <Maneuver name="ChangeLane">
+            <Event name="LaneChange" priority="override">
+              <Action name="LaneChangeLeft">
+                <PrivateAction>
+                  <LateralAction>
+                    <LaneChangeAction>
+                      <LaneChangeActionDynamics dynamicsShape="sinusoidal" value="3" dynamicsDimension="time"/>
+                      <LaneChangeTarget>
+                        <RelativeTargetLane entityRef="Ego" value="1"/>
+                      </LaneChangeTarget>
+                    </LaneChangeAction>
+                  </LateralAction>
+                </PrivateAction>
+              </Action>
+              <StartTrigger>
+                <ConditionGroup>
+                  <Condition name="EgoFastEnough" delay="0" conditionEdge="rising">
+                    <ByEntityCondition>
+                      <TriggeringEntities triggeringEntitiesRule="any">
+                        <EntityRef entityRef="Ego"/>
+                      </TriggeringEntities>
+                      <EntityCondition>
+                        <SpeedCondition value="15" rule="greaterThan"/>
+                      </EntityCondition>
+                    </ByEntityCondition>
+                  </Condition>
+                </ConditionGroup>
+              </StartTrigger>
+            </Event>
+          </Maneuver>
+        </ManeuverGroup>
+        <ManeuverGroup name="LeadGroup" maximumExecutionCount="2">
+          <Actors selectTriggeringEntities="false">
+            <EntityRef entityRef="Lead"/>
+            <EntityRef entityRef="Ego"/>
+          </Actors>
+          <Maneuver name="Signal">
+            <Event name="Honk" priority="parallel">
+              <Action name="HonkCommand">
+                <UserDefinedAction>
+                  <CustomCommandAction type="horn">on</CustomCommandAction>
+                </UserDefinedAction>
+              </Action>
+            </Event>
+          </Maneuver>
+        </ManeuverGroup>
+        <StartTrigger>
+          <ConditionGroup>
+            <Condition name="AtStart" delay="0" conditionEdge="none">
+              <ByValueCondition>
+                <SimulationTimeCondition value="0" rule="greaterThan"/>
+              </ByValueCondition>
+            </Condition>
+          </ConditionGroup>
+        </StartTrigger>
+      </Act>
+      <Act name="Brake">
+        <ManeuverGroup name="BrakeGroup" maximumExecutionCount="1">
+          <Actors selectTriggeringEntities="false">
+            <EntityRef entityRef="Lead"/>
+          </Actors>
+          <Maneuver name="HardBrake">
+            <Event name="Stop" priority="override">
+              <Action name="StopLead">
+                <PrivateAction>
+                  <LongitudinalAction>
+                    <SpeedAction>
+                      <SpeedActionDynamics dynamicsShape="linear" value="2" dynamicsDimension="time"/>
+                      <SpeedActionTarget>
+                        <AbsoluteTargetSpeed value="0"/>
+                      </SpeedActionTarget>
+                    </SpeedAction>
+                  </LongitudinalAction>
+                </PrivateAction>
+              </Action>
+            </Event>
+          </Maneuver>
+        </ManeuverGroup>
+        <StartTrigger>
+          <ConditionGroup>
+            <Condition name="ApproachDone" delay="0" conditionEdge="rising">
+              <ByValueCondition>
+                <StoryboardElementStateCondition storyboardElementType="act" storyboardElementRef="Approach" state="endTransition"/>
+              </ByValueCondition>
+            </Condition>
+          </ConditionGroup>
+          <ConditionGroup>
+            <Condition name="Timeout" delay="0" conditionEdge="rising">
+              <ByValueCondition>
+                <SimulationTimeCondition value="30" rule="greaterThan"/>
+              </ByValueCondition>
+            </Condition>
+          </ConditionGroup>
+        </StartTrigger>
+        <StopTrigger>
+          <ConditionGroup>
+            <Condition name="LateEnough" delay="0" conditionEdge="rising">
+              <ByValueCondition>
+                <SimulationTimeCondition value="60" rule="greaterThan"/>
+              </ByValueCondition>
+            </Condition>
+          </ConditionGroup>
+        </StopTrigger>
+      </Act>
+    </Story>
+    <Story name="Side">
+      <Act name="Fade">
+        <ManeuverGroup name="FadeGroup" maximumExecutionCount="1">
+          <Actors selectTriggeringEntities="false">
+            <EntityRef entityRef="Lead"/>
+          </Actors>
+          <Maneuver name="Hide">
+            <Event name="Vanish" priority="override">
+              <Action name="HideLead">
+                <PrivateAction>
+                  <VisibilityAction graphics="false" traffic="true" sensors="false"/>
+                </PrivateAction>
+              </Action>
+            </Event>
+          </Maneuver>
+        </ManeuverGroup>
+      </Act>
+    </Story>
+    <StopTrigger/>
+  </Storyboard>
+</OpenSCENARIO>

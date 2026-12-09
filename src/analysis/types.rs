@@ -89,6 +89,15 @@ pub struct StoryboardSummary {
     pub unique_actors: Vec<String>,
     pub initialization_details: Vec<InitializationDetail>,
     pub act_details: Vec<ActDetail>,
+    /// The init actions for each entity, and the environment that the init sets
+    pub detailed_init: DetailedInitAnalysis,
+    /// The acts of all stories, with their groups, maneuvers, events, actions and triggers
+    pub detailed_acts: Vec<DetailedActAnalysis>,
+    /// The storyboard tree, depth first: story (level 0), act, maneuver group, maneuver,
+    /// event (level 4)
+    pub execution_flow: Vec<FlowStep>,
+    /// One step for each act, in document order
+    pub timeline: Vec<TimelineStep>,
 }
 
 /// Initialization action details
@@ -289,4 +298,164 @@ pub struct RangeInfo {
     pub upper_limit: String,
     pub step_width: String,
     pub calculated_count: usize,
+}
+
+/// The init section: the initialization of each entity and the environment
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DetailedInitAnalysis {
+    /// One entry for each `Private` element of the init, in document order
+    pub entity_initializations: Vec<EntityInitialization>,
+    /// The last inline `Environment` that a global `EnvironmentAction` of the init sets
+    pub environment_setup: Option<EnvironmentSetup>,
+}
+
+/// The init actions of one entity
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct EntityInitialization {
+    pub entity_name: String,
+    /// The position of the last `TeleportAction`
+    pub position_info: Option<PositionInfo>,
+    /// The target of the last `SpeedAction`
+    pub speed_info: Option<SpeedInfo>,
+    /// Every private action of the entity, in document order
+    pub actions: Vec<InitActionDetail>,
+}
+
+/// The position of a `TeleportAction`
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PositionInfo {
+    /// The XSD element name of the position (`WorldPosition`, `LanePosition`, ...)
+    pub position_type: String,
+    /// The coordinates, for a `WorldPosition` or a `LanePosition` only
+    pub coordinates: Option<String>,
+    /// The heading, if the position has one
+    pub heading: Option<String>,
+}
+
+/// The target of a `SpeedAction`
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SpeedInfo {
+    /// The literal value, `$parameter` or `${expression}`. A relative target adds the
+    /// reference entity.
+    pub speed_value: String,
+    /// "Absolute" or "Relative"
+    pub speed_type: String,
+}
+
+/// The environment that the init sets
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct EnvironmentSetup {
+    pub time_of_day: Option<String>,
+    pub weather_description: Option<String>,
+    pub road_conditions: Option<String>,
+}
+
+/// One private action of the init
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct InitActionDetail {
+    /// The XSD element name of the action (`TeleportAction`, `LongitudinalAction`, ...)
+    pub action_type: String,
+    /// "Movement", "Coordination", "Control", "Appearance" or "Vehicle"
+    pub action_category: String,
+}
+
+/// One act, with its triggers and its contents
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DetailedActAnalysis {
+    pub act_name: String,
+    pub story_name: String,
+    /// The position of the act in its story, from 1
+    pub execution_order: u32,
+    pub start_conditions: Vec<ConditionAnalysis>,
+    pub stop_conditions: Vec<ConditionAnalysis>,
+    pub maneuver_groups: Vec<DetailedManeuverGroupAnalysis>,
+}
+
+/// One maneuver group of an act
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DetailedManeuverGroupAnalysis {
+    pub group_name: String,
+    pub actors: Vec<String>,
+    /// `None` if the value is a parameter reference or an expression
+    pub maximum_execution_count: Option<u32>,
+    pub maneuvers: Vec<DetailedManeuverAnalysis>,
+}
+
+/// One maneuver of a maneuver group
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DetailedManeuverAnalysis {
+    pub maneuver_name: String,
+    pub events: Vec<DetailedEventAnalysis>,
+}
+
+/// One event of a maneuver
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DetailedEventAnalysis {
+    pub event_name: String,
+    /// The XSD value (`override`, `parallel`, `skip`), or the `$parameter` text
+    pub priority: String,
+    pub start_conditions: Vec<ConditionAnalysis>,
+    pub actions: Vec<EventActionAnalysis>,
+}
+
+/// One action of an event
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct EventActionAnalysis {
+    pub action_name: String,
+    /// The XSD element name of the action (`LateralAction`, `EnvironmentAction`,
+    /// `UserDefinedAction`, ...)
+    pub action_type: String,
+    /// "Movement", "Coordination", "Control", "Appearance", "Vehicle", "Global" or "Custom"
+    pub action_category: String,
+}
+
+/// One condition of a trigger
+///
+/// A trigger is true when one of its condition groups is true. A condition group is true
+/// when all of its conditions are true.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ConditionAnalysis {
+    /// The index of the condition group in the trigger, from 0
+    pub condition_group: usize,
+    pub condition_name: String,
+    /// The XSD element name of the condition (`SimulationTimeCondition`, `SpeedCondition`, ...)
+    pub condition_type: String,
+    /// The rule and the value of a value condition, for example "greaterThan 2".
+    /// `None` for an entity condition.
+    pub trigger_value: Option<String>,
+}
+
+/// One element of the storyboard tree
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct FlowStep {
+    pub step_name: String,
+    /// 0 story, 1 act, 2 maneuver group, 3 maneuver, 4 event
+    pub level: u32,
+    pub description: String,
+}
+
+/// One act in the timeline
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct TimelineStep {
+    /// The position of the act over all stories, from 1
+    pub step_order: u32,
+    pub step_name: String,
+    /// "Act"
+    pub step_type: String,
+    /// The actors of all maneuver groups of the act, each one time, in document order
+    pub actors_involved: Vec<String>,
 }

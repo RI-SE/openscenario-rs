@@ -292,7 +292,162 @@ pub fn format_text(analysis: &ScenarioAnalysis) -> String {
         format_parameter_variation(&mut output, param_var);
     }
 
+    // Init, acts, execution flow and timeline
+    if let Some(storyboard) = &analysis.storyboard_summary {
+        format_init_details(&mut output, &storyboard.detailed_init);
+        format_act_details(&mut output, &storyboard.detailed_acts);
+        format_execution_flow(&mut output, storyboard);
+    }
+
     output
+}
+
+fn section_header(output: &mut String, title: &str) {
+    output.push_str("═══════════════════════════════════════\n");
+    output.push_str(title);
+    output.push_str("\n═══════════════════════════════════════\n\n");
+}
+
+/// Format the init section
+fn format_init_details(output: &mut String, init: &DetailedInitAnalysis) {
+    if init.entity_initializations.is_empty() && init.environment_setup.is_none() {
+        return;
+    }
+    section_header(output, "📋 INITIALIZATION DETAILS");
+
+    for entity in &init.entity_initializations {
+        output.push_str(&format!("  {}\n", entity.entity_name));
+        if let Some(position) = &entity.position_info {
+            output.push_str(&format!("      Position: {}", position.position_type));
+            if let Some(coordinates) = &position.coordinates {
+                output.push_str(&format!(" ({})", coordinates));
+            }
+            output.push('\n');
+            if let Some(heading) = &position.heading {
+                output.push_str(&format!("      Heading: {}\n", heading));
+            }
+        }
+        if let Some(speed) = &entity.speed_info {
+            output.push_str(&format!(
+                "      Speed: {} {}\n",
+                speed.speed_type, speed.speed_value
+            ));
+        }
+        for action in &entity.actions {
+            output.push_str(&format!(
+                "      - {}: {}\n",
+                action.action_category, action.action_type
+            ));
+        }
+    }
+    output.push('\n');
+
+    if let Some(env) = &init.environment_setup {
+        output.push_str("Environment:\n");
+        let na = |v: &Option<String>| v.clone().unwrap_or_else(|| "N/A".to_string());
+        output.push_str(&format!("  - Time of Day: {}\n", na(&env.time_of_day)));
+        output.push_str(&format!("  - Weather: {}\n", na(&env.weather_description)));
+        output.push_str(&format!(
+            "  - Road Conditions: {}\n\n",
+            na(&env.road_conditions)
+        ));
+    }
+}
+
+/// Write each condition of a trigger, one line each
+fn format_conditions(output: &mut String, indent: &str, title: &str, list: &[ConditionAnalysis]) {
+    if list.is_empty() {
+        return;
+    }
+    output.push_str(&format!("{}{}:\n", indent, title));
+    for condition in list {
+        output.push_str(&format!(
+            "{}  - [group {}] {} ({})",
+            indent, condition.condition_group, condition.condition_name, condition.condition_type
+        ));
+        if let Some(value) = &condition.trigger_value {
+            output.push_str(&format!(": {}", value));
+        }
+        output.push('\n');
+    }
+}
+
+/// Format the act section
+fn format_act_details(output: &mut String, acts: &[DetailedActAnalysis]) {
+    if acts.is_empty() {
+        return;
+    }
+    section_header(output, "🎬 ACT DETAILS");
+
+    for act in acts {
+        output.push_str(&format!(
+            "Act \"{}\" (story \"{}\", order {})\n",
+            act.act_name, act.story_name, act.execution_order
+        ));
+        format_conditions(output, "  ", "Start Conditions", &act.start_conditions);
+        for group in &act.maneuver_groups {
+            output.push_str(&format!(
+                "  ManeuverGroup \"{}\" (Actors: {})\n",
+                group.group_name,
+                group.actors.join(", ")
+            ));
+            if let Some(count) = group.maximum_execution_count {
+                output.push_str(&format!("    Max Executions: {}\n", count));
+            }
+            for maneuver in &group.maneuvers {
+                output.push_str(&format!("    Maneuver \"{}\"\n", maneuver.maneuver_name));
+                for event in &maneuver.events {
+                    output.push_str(&format!(
+                        "      Event \"{}\" (Priority: {})\n",
+                        event.event_name, event.priority
+                    ));
+                    format_conditions(
+                        output,
+                        "        ",
+                        "Start Conditions",
+                        &event.start_conditions,
+                    );
+                    for action in &event.actions {
+                        output.push_str(&format!(
+                            "        - {}: {} ({})\n",
+                            action.action_category, action.action_type, action.action_name
+                        ));
+                    }
+                }
+            }
+        }
+        format_conditions(output, "  ", "Stop Conditions", &act.stop_conditions);
+        output.push('\n');
+    }
+}
+
+/// Format the execution flow and the timeline
+fn format_execution_flow(output: &mut String, storyboard: &StoryboardSummary) {
+    if storyboard.execution_flow.is_empty() {
+        return;
+    }
+    section_header(output, "🔄 EXECUTION FLOW");
+    for step in &storyboard.execution_flow {
+        output.push_str(&format!(
+            "{}{} - {}\n",
+            "  ".repeat(step.level as usize + 1),
+            step.step_name,
+            step.description
+        ));
+    }
+    output.push('\n');
+
+    section_header(output, "📅 TIMELINE");
+    for step in &storyboard.timeline {
+        output.push_str(&format!(
+            "  [{}] {}: {} (Actors: {})\n",
+            step.step_order,
+            step.step_type,
+            step.step_name,
+            step.actors_involved.join(", ")
+        ));
+    }
+    output.push('\n');
 }
 
 /// Format parameter variation analysis section

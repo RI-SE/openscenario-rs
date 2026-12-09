@@ -1,5 +1,6 @@
 //! Analysis of an OpenSCENARIO document: entities, storyboard, parameters, catalogs,
-//! expressions and parameter variations, as data.
+//! expressions and parameter variations, as data. The storyboard part also describes the
+//! init, each act with its triggers, the execution flow and a timeline of the acts.
 //!
 //! [`analyze`] and [`analyze_file`] return a [`ScenarioAnalysis`]. [`format_text`] writes it
 //! as a text report. The result types derive `Serialize` and `Deserialize`, so a caller can
@@ -29,6 +30,7 @@ mod analyzer;
 mod catalogs;
 mod expressions;
 mod formatter;
+mod storyboard;
 mod types;
 mod variations;
 

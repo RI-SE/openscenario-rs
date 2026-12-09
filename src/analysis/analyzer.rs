@@ -1,5 +1,6 @@
 //! The entity, storyboard, parameter and catalog-location sections.
 
+use super::storyboard;
 use super::types::*;
 use crate::types::basic::Value;
 use crate::types::scenario::init::PrivateActionChoice;
@@ -102,7 +103,8 @@ pub(super) fn analyze_entities(document: &OpenScenario) -> EntitySummary {
     summary
 }
 
-/// Count the parts of the storyboard and describe the init actions and the acts.
+/// Count the parts of the storyboard and describe the init actions and the acts, the
+/// execution flow and the timeline.
 pub(super) fn analyze_storyboard(document: &OpenScenario) -> StoryboardSummary {
     let mut summary = StoryboardSummary {
         init_actions_count: 0,
@@ -117,6 +119,13 @@ pub(super) fn analyze_storyboard(document: &OpenScenario) -> StoryboardSummary {
         unique_actors: Vec::new(),
         initialization_details: Vec::new(),
         act_details: Vec::new(),
+        detailed_init: DetailedInitAnalysis {
+            entity_initializations: Vec::new(),
+            environment_setup: None,
+        },
+        detailed_acts: Vec::new(),
+        execution_flow: Vec::new(),
+        timeline: Vec::new(),
     };
 
     let Some(storyboard) = &document.storyboard else {
@@ -194,6 +203,11 @@ pub(super) fn analyze_storyboard(document: &OpenScenario) -> StoryboardSummary {
             summary.act_details.push(act_detail);
         }
     }
+
+    summary.detailed_init = storyboard::analyze_init(&storyboard.init);
+    summary.detailed_acts = storyboard::analyze_acts(&storyboard.stories);
+    (summary.execution_flow, summary.timeline) =
+        storyboard::analyze_execution_flow(&storyboard.stories);
 
     summary
 }
