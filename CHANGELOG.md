@@ -6,12 +6,70 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-09
+
+### Added
+
+- **The `analysis` feature.** `openscenario_rs::analysis` reads a scenario file or a parameter
+  variation file and returns a typed report. The report has the entities, the catalog
+  references and their resolution, the parameters and the expressions. It also has the variations,
+  the initialization actions, the acts, the execution flow and the timeline. The same types write
+  JSON, and `analysis::format_text` writes a text report. The feature has no
+  dependency of its own.
+- **`init_private_action_count` in the analysis report.** The field counts each `PrivateAction`
+  in the `Init` section. The text report shows it in the line `Initialization Actions: G global,
+  A private in P entities`.
+- **A schema in the library.** `XsdValidator::embedded()` builds a validator from a copy of
+  `Schema/OpenSCENARIO.xsd` inside the crate, so the validator does not read a schema file on disk.
+- **A combined report.** `XsdValidator::validate_xml` and the function `validate_xml` check a
+  document in three steps: the XSD check, the parser and the semantic checks. They return a
+  `ValidationReport` that holds a list of `Finding`. A `Finding` has a severity, a source, a
+  category and the line and column. `ValidationReport::has_errors` tells if any finding is an
+  error.
+- **The `openscenario-cli` crate.** It has the command `openscenario-cli` with two subcommands.
+  `validate` checks files or folders and prints a text or JSON report. `inspect` prints the
+  analysis report of one file. Install it with `cargo install --locked openscenario-cli`.
+  The Nix package of the flake builds this binary.
+
 ### Changed
 
 - **The licence is now MPL-2.0 (was GPL-3.0-only).** The copyright holders relicensed the crate.
   The new licence applies to this release and later releases. Releases up to and including 0.7.0
-  stay under GPL-3.0-only. MPL-2.0 is a file-level copyleft: changes to the files of this crate
-  must stay under MPL-2.0, but a larger work that uses the crate can have any licence.
+  stay under GPL-3.0-only. MPL-2.0 is a file-level copyleft. Changes to the files of this crate
+  must stay under MPL-2.0. A larger work that uses the crate can have any licence.
+- **`libxml` is optional.** Only the `validation` feature enables it. A build without that
+  feature does not need `libxml2`, `pkg-config` or `libclang`.
+- **Breaking: `PrivateActionBuilder::add_speed_profile_action_direct` returns
+  `BuilderResult<Self>` (was `Self`).** If the action builder rejects the speed profile, the
+  method returns an `Err`. The action builder rejects a profile with fewer than two entries,
+  or with entries that are not in time order. Before, the method dropped the action without an error.
+- **The exit codes of `validate` are different from those of `xosc-validate`.** The old tool
+  used 0, 1, 2, 3 and 99. `openscenario-cli validate` uses 0 for valid files and 1 for
+  at least one error. It uses 2 for a usage error, a missing file, or a failure of the tool. A
+  path that does not exist is now exit 2. The old tool skipped it and exited with 0.
+  `validate` checks each file that you name, whatever its extension.
+- **Analysis: a catalog maneuver counts.** The analysis resolves each maneuver
+  `CatalogReference`. The maneuver counts include the maneuvers from the catalog. An
+  unresolved maneuver reference is a `catalog_resolution` entry with the `resolution_type`
+  `maneuver`.
+- **Analysis: the expression scan reads every attribute.** It uses the parameter scope of the
+  document. The JSON keys are the same, but the values change. `location` is now an element
+  path, not a label such as `vehicle.name`. Failed expressions come first in
+  `resolution_examples`.
+- **Analysis: the text and JSON values for the environment, the positions and the speeds are
+  plain text.** `road_conditions`, `weather_description` and the `position_info` and
+  `speed_info` of the initialization details use the attribute names of the schema, for example
+  `WorldPosition (X: 0, Y: 0)` and `Absolute $EgoSpeed`. Before, they held Rust `Debug` text.
+  The text report writes "1 entity" for one entity.
+- **The Clippy stage of `scripts/gate.sh` fails on any warning.**
+
+### Removed
+
+- **The `xosc-validate` and `scenario_analyzer` binaries.** `openscenario-cli validate` and
+  `openscenario-cli inspect` replace them. The `tools/` folder does not exist any more.
+- **The `clap` and `regex` dependencies of the library crate.** The library does not need them.
+- **The flags `--format junit` and `--verbose`.** `openscenario-cli validate` does not have
+  them. Use `--format json` for a machine-readable report.
 
 ## [0.7.0] - 2026-10-17
 

@@ -1,6 +1,6 @@
 [package]
 name = "openscenario-cli"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.90"
 authors = ["Ashfaq Farooqui"]
@@ -16,7 +16,7 @@ name = "openscenario-cli"
 path = "src/main.rs"
 
 [dependencies]
-openscenario-rs = { path = "..", version = "0.7.0", features = ["analysis", "validation"] }
+openscenario-rs = { path = "..", version = "0.8.0", features = ["analysis", "validation"] }
 clap = { version = "4.0", features = ["derive"] }
 serde_json = "1.0"
 
