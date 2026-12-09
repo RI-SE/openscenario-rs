@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.90"
 authors = ["Ashfaq Farooqui"]
 description = "Command-line tools to inspect and validate OpenSCENARIO files"
-license = "GPL-3.0-only"
+license = "MPL-2.0"
 repository = "https://github.com/RI-SE/openscenario-rs"
 publish = false
 

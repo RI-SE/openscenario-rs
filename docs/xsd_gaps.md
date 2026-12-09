@@ -27,8 +27,8 @@ The harness depends on this crate by path
 (`openscenario-rs = { path = "..", features = ["validation"] }`), so it always exercises
 the working tree rather than a published version. Every `cargo run -p openscenario-roundtrip-harness
 --bin …` command on this page is run from the repo root. The corpus itself is not vendored (it is
-third-party content from three upstream repositories — two MPL-2.0, one EPL-2.0 — and this repo
-is GPL-3.0-only); fetch it once with `bash scripts/fetch-corpus.sh`. Nothing in the main crate is required to have the corpus present;
+third-party content from three upstream repositories — two MPL-2.0, one EPL-2.0 — under licences
+this repo does not control); fetch it once with `bash scripts/fetch-corpus.sh`. Nothing in the main crate is required to have the corpus present;
 `openscenario-cli validate` (the `cli/` crate) validates individual files without it.
 
 ## What the harness proves, and what it does not

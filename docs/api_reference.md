@@ -15,7 +15,7 @@ For narrative introductions see the [user guide](user_guide.md) and
 | Version | 0.7.0 |
 | Edition | 2021 |
 | MSRV | **1.90** |
-| License | GPL-3.0-only |
+| License | MPL-2.0 |
 | Target standard | OpenSCENARIO 1.3 |
 
 ## Features

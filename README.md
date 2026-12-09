@@ -8,7 +8,7 @@ A Rust library for parsing, validating, and manipulating [OpenSCENARIO](https://
 
 [![Crates.io](https://img.shields.io/crates/v/openscenario-rs)](https://crates.io/crates/openscenario-rs)
 [![Documentation](https://docs.rs/openscenario-rs/badge.svg)](https://docs.rs/openscenario-rs)
-[![License](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
 ## Features
 
@@ -154,7 +154,7 @@ conventions, add a round-trip test, and keep the conformance gates green.
 
 ## License & Attribution
 
-The Rust source code is licensed under the [GNU General Public License v3.0](LICENSE).
+The Rust source code is licensed under the [Mozilla Public License 2.0](LICENSE) (MPL-2.0).
 
 ### ASAM OpenSCENARIO Schema
 

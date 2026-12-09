@@ -2,8 +2,8 @@
 # fetch-corpus.sh — fetch the third-party .xosc conformance corpus.
 #
 # The corpus itself is licensed content owned by three upstream
-# repositories: two MPL-2.0, one EPL-2.0. Because this repo is
-# GPL-3.0-only, the corpus is never vendored into git — it is cloned on
+# repositories: two MPL-2.0, one EPL-2.0. This repo does not control
+# those licences, so the corpus is never vendored into git — it is cloned on
 # demand into conformance/corpus/, which is gitignored, and each clone
 # carries its own upstream LICENSE file alongside the .xosc files it
 # supplies.

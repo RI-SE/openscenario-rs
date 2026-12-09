@@ -6,6 +6,13 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The licence is now MPL-2.0 (was GPL-3.0-only).** The copyright holders relicensed the crate.
+  The new licence applies to this release and later releases. Releases up to and including 0.7.0
+  stay under GPL-3.0-only. MPL-2.0 is a file-level copyleft: changes to the files of this crate
+  must stay under MPL-2.0, but a larger work that uses the crate can have any licence.
+
 ## [0.7.0] - 2026-10-17
 
 ### Changed
