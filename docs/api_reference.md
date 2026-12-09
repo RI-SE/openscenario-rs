@@ -42,8 +42,8 @@ pub fn parse_file<P: AsRef<Path>>(path: P) -> Result<OpenScenario>;
 pub fn parse_str(xml: &str) -> Result<OpenScenario>;
 pub fn parse_file_resolved<P: AsRef<Path>>(path: P) -> Result<OpenScenario>;
 pub fn parse_str_resolved(xml: &str) -> Result<OpenScenario>;
-pub fn parse_catalog_file<P: AsRef<Path>>(path: P) -> Result<CatalogFile>;
-pub fn parse_catalog_str(xml: &str) -> Result<CatalogFile>;
+pub fn parse_catalog_file<P: AsRef<Path>>(path: P) -> Result<types::catalogs::files::CatalogFile>;
+pub fn parse_catalog_str(xml: &str) -> Result<types::catalogs::files::CatalogFile>;
 pub fn serialize_str(scenario: &OpenScenario) -> Result<String>;
 ```
 
