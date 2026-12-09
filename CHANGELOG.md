@@ -56,6 +56,9 @@ All notable changes to this project are recorded here. The format follows
   document. The JSON keys are the same, but the values change. `location` is now an element
   path, not a label such as `vehicle.name`. Failed expressions come first in
   `resolution_examples`.
+  The scan evaluates a constraint value after all declarations of the same
+  `ParameterDeclarations`, as the parser does. A constraint that uses a parameter declared later
+  now counts as resolved.
 - **Analysis: the text and JSON values for the environment, the positions and the speeds are
   plain text.** `road_conditions`, `weather_description` and the `position_info` and
   `speed_info` of the initialization details use the attribute names of the schema, for example
