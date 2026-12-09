@@ -24,7 +24,7 @@ in `scripts/fetch-corpus.sh` so the fetch is reproducible:
 | [vectorgrp/OSC-NCAP-scenarios](https://github.com/vectorgrp/OSC-NCAP-scenarios) | MPL-2.0 | `15365d18bd7d1d6aff46c75938eddaf4325ac8f3` |
 | [eclipse/openpass/openscenario1_engine](https://gitlab.eclipse.org/eclipse/openpass/openscenario1_engine) | **EPL-2.0** | `f51968308e464fd8ebdbe5aea6323209d186c70c` |
 
-Two are MPL-2.0 and the third is EPL-2.0. `openscenario-rs` is **GPL-3.0-only**. Both of those
+Two are MPL-2.0 and the third is EPL-2.0. `openscenario-rs` is **MPL-2.0**. Both of those
 are file-level copyleft licenses that do not propagate onto a work merely built alongside them —
 but committing the corpus into this repository would still mean redistributing someone else's
 licensed files under terms this repo does not control, and that reasoning does not depend on

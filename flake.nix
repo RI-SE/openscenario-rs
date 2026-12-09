@@ -52,7 +52,7 @@
 
           meta = {
             inherit (cargoToml.package) description homepage;
-            license = lib.licenses.gpl3Only;
+            license = lib.licenses.mpl20;
             mainProgram = "xosc-validate";
           };
         };
