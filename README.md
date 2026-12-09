@@ -92,7 +92,7 @@ repository, or run it with Nix:
 
 ```bash
 cargo install --path cli
-nix run .#openscenario-cli -- inspect scenario.xosc
+nix run . -- inspect scenario.xosc
 ```
 
 ```bash

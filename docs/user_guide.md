@@ -400,7 +400,7 @@ The result types can change in a minor release until version 1.0. The doc test o
 ## Command-line tool
 
 `openscenario-cli` is in the folder `cli/`. Install it with `cargo install --path cli`, or run
-it with `nix run .#openscenario-cli -- <arguments>`. It has two commands.
+it with `nix run . -- <arguments>`. It has two commands.
 
 ```bash
 openscenario-cli inspect tests/data/cut_in_101_exam.xosc --quiet
