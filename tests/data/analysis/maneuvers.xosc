@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="3" date="2026-12-09T10:00:00" description="Analysis fixture: maneuvers from a catalog" author="openscenario-rs"/>
+  <CatalogLocations>
+    <ManeuverCatalog>
+      <Directory path="catalogs"/>
+    </ManeuverCatalog>
+  </CatalogLocations>
+  <RoadNetwork/>
+  <Entities>
+    <ScenarioObject name="Ego">
+      <Vehicle name="car" vehicleCategory="car">
+        <BoundingBox>
+          <Center x="1.5" y="0" z="0.8"/>
+          <Dimensions width="1.8" length="4.5" height="1.5"/>
+        </BoundingBox>
+        <Performance maxSpeed="50" maxAcceleration="5" maxDeceleration="9"/>
+        <Axles>
+          <FrontAxle maxSteering="0.5" wheelDiameter="0.6" trackWidth="1.6" positionX="2.8" positionZ="0.3"/>
+          <RearAxle maxSteering="0" wheelDiameter="0.6" trackWidth="1.6" positionX="0" positionZ="0.3"/>
+        </Axles>
+      </Vehicle>
+    </ScenarioObject>
+  </Entities>
+  <Storyboard>
+    <Init>
+      <Actions/>
+    </Init>
+    <Story name="Traffic">
+      <Act name="CutInAct">
+        <ManeuverGroup name="Mixed" maximumExecutionCount="1">
+          <Actors selectTriggeringEntities="false">
+            <EntityRef entityRef="Ego"/>
+          </Actors>
+          <CatalogReference catalogName="AnalysisManeuvers" entryName="cutIn">
+            <ParameterAssignments>
+              <ParameterAssignment parameterRef="Speed" value="22"/>
+            </ParameterAssignments>
+          </CatalogReference>
+          <CatalogReference catalogName="AnalysisManeuvers" entryName="missing"/>
+          <Maneuver name="Honk">
+            <Event name="HonkOnce" priority="parallel">
+              <Action name="HonkCommand">
+                <UserDefinedAction>
+                  <CustomCommandAction type="horn">on</CustomCommandAction>
+                </UserDefinedAction>
+              </Action>
+            </Event>
+          </Maneuver>
+        </ManeuverGroup>
+        <StartTrigger>
+          <ConditionGroup>
+            <Condition name="AtStart" delay="0" conditionEdge="none">
+              <ByValueCondition>
+                <SimulationTimeCondition value="0" rule="greaterThan"/>
+              </ByValueCondition>
+            </Condition>
+          </ConditionGroup>
+        </StartTrigger>
+      </Act>
+    </Story>
+    <StopTrigger/>
+  </Storyboard>
+</OpenSCENARIO>

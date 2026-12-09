@@ -1,6 +1,7 @@
 //! The detailed init, detailed act, execution-flow and timeline sections.
 
 use super::analyzer::text_or;
+use super::maneuvers::ResolvedManeuvers;
 use super::types::*;
 use crate::types::actions::wrappers::GlobalAction;
 use crate::types::conditions::{ByValueConditionChoice, EntityCondition};
@@ -261,16 +262,20 @@ fn analyze_trigger(trigger: Option<&Trigger>) -> Vec<ConditionAnalysis> {
 }
 
 /// Describe each act of each story, down to the actions and the triggers.
-pub(super) fn analyze_acts(stories: &[ScenarioStory]) -> Vec<DetailedActAnalysis> {
+pub(super) fn analyze_acts(
+    stories: &[ScenarioStory],
+    resolved: &ResolvedManeuvers,
+) -> Vec<DetailedActAnalysis> {
     let mut detailed_acts = Vec::new();
 
-    for story in stories {
+    for (story_index, story) in stories.iter().enumerate() {
         let story_name = text_or(&story.name, "Unknown");
         for (act_index, act) in story.acts.iter().enumerate() {
             let maneuver_groups = act
                 .maneuver_groups
                 .iter()
-                .map(|group| DetailedManeuverGroupAnalysis {
+                .enumerate()
+                .map(|(group_index, group)| DetailedManeuverGroupAnalysis {
                     group_name: text_or(&group.name, "Unknown"),
                     actors: group
                         .actors
@@ -279,9 +284,8 @@ pub(super) fn analyze_acts(stories: &[ScenarioStory]) -> Vec<DetailedActAnalysis
                         .map(|r| text_or(&r.entity_ref, "Unknown"))
                         .collect(),
                     maximum_execution_count: group.maximum_execution_count.as_literal().copied(),
-                    maneuvers: group
-                        .maneuvers
-                        .iter()
+                    maneuvers: resolved
+                        .of((story_index, act_index, group_index), group)
                         .map(|maneuver| DetailedManeuverAnalysis {
                             maneuver_name: text_or(&maneuver.name, "Unknown"),
                             events: maneuver
@@ -340,19 +344,20 @@ pub(super) fn analyze_acts(stories: &[ScenarioStory]) -> Vec<DetailedActAnalysis
 /// The storyboard tree as a flat list, depth first, and one timeline step for each act.
 pub(super) fn analyze_execution_flow(
     stories: &[ScenarioStory],
+    resolved: &ResolvedManeuvers,
 ) -> (Vec<FlowStep>, Vec<TimelineStep>) {
     let mut flow = Vec::new();
     let mut timeline = Vec::new();
     let mut step_order = 0u32;
 
-    for story in stories {
+    for (story_index, story) in stories.iter().enumerate() {
         flow.push(FlowStep {
             step_name: text_or(&story.name, "Unknown"),
             level: 0,
             description: format!("Story with {} acts", story.acts.len()),
         });
 
-        for act in story.acts.iter() {
+        for (act_index, act) in story.acts.iter().enumerate() {
             let act_name = text_or(&act.name, "Unknown");
             flow.push(FlowStep {
                 step_name: act_name.clone(),
@@ -379,18 +384,21 @@ pub(super) fn analyze_execution_flow(
                 actors_involved,
             });
 
-            for group in act.maneuver_groups.iter() {
+            for (group_index, group) in act.maneuver_groups.iter().enumerate() {
+                let maneuvers: Vec<_> = resolved
+                    .of((story_index, act_index, group_index), group)
+                    .collect();
                 flow.push(FlowStep {
                     step_name: text_or(&group.name, "Unknown"),
                     level: 2,
                     description: format!(
                         "ManeuverGroup with {} maneuvers for {} actors",
-                        group.maneuvers.len(),
+                        maneuvers.len(),
                         group.actors.entity_refs.len()
                     ),
                 });
 
-                for maneuver in &group.maneuvers {
+                for maneuver in maneuvers {
                     flow.push(FlowStep {
                         step_name: text_or(&maneuver.name, "Unknown"),
                         level: 3,

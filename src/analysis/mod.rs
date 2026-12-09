@@ -30,6 +30,7 @@ mod analyzer;
 mod catalogs;
 mod expressions;
 mod formatter;
+mod maneuvers;
 mod storyboard;
 mod types;
 mod variations;
@@ -69,15 +70,34 @@ pub fn analyze(document: &OpenScenario, base_dir: &Path) -> ScenarioAnalysis {
     };
 
     let entity_summary = analyzer::analyze_entities(document);
-    let storyboard_summary = is_scenario.then(|| analyzer::analyze_storyboard(document));
     let parameter_info = analyzer::analyze_parameters(document);
     let catalog_info = analyzer::analyze_catalogs(document);
 
     let parameters = expressions::global_parameters(document);
+    let stories = document
+        .storyboard
+        .as_ref()
+        .filter(|_| is_scenario)
+        .map_or(&[][..], |storyboard| storyboard.stories.as_slice());
+    let maneuvers = maneuvers::ResolvedManeuvers::resolve(
+        stories,
+        document.catalog_locations.as_ref(),
+        &parameters,
+        base_dir,
+    );
+    let storyboard_summary =
+        is_scenario.then(|| analyzer::analyze_storyboard(document, &maneuvers));
     let expression_analysis =
         is_scenario.then(|| expressions::resolve_expressions_in_scenario(document, &parameters));
-    let catalog_resolution = (is_scenario && catalog_info.has_catalog_locations)
-        .then(|| catalogs::resolve_catalog_references(document, &parameters, base_dir));
+    let catalog_resolution = (is_scenario
+        && (catalog_info.has_catalog_locations || !maneuvers.details.is_empty()))
+    .then(|| {
+        let mut resolution = catalogs::resolve_catalog_references(document, &parameters, base_dir);
+        for detail in maneuvers.details {
+            catalogs::record(&mut resolution, detail);
+        }
+        resolution
+    });
     let parameter_variation_analysis = document
         .parameter_value_distribution
         .as_ref()

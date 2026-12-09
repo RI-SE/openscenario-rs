@@ -187,10 +187,11 @@ pub struct CatalogResolutionInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct CatalogResolutionDetail {
+    /// The entity of the reference. For a maneuver reference, the maneuver group.
     pub entity_name: String,
     pub catalog_name: String,
     pub entry_name: String,
-    pub resolution_type: String, // "entity" or "controller"
+    pub resolution_type: String, // "entity", "controller" or "maneuver"
     pub success: bool,
     pub error_message: Option<String>,
     pub catalog_file_path: Option<String>,

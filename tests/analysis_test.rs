@@ -611,15 +611,105 @@ fn check_storyboard(a: &ScenarioAnalysis) {
     );
 }
 
+fn check_maneuvers(a: &ScenarioAnalysis) {
+    let s = a.storyboard_summary.as_ref().unwrap();
+    assert_eq!(
+        (
+            s.maneuver_groups_count,
+            s.maneuvers_count,
+            s.events_count,
+            s.actions_count
+        ),
+        (1, 2, 3, 3)
+    );
+    assert_eq!(s.act_details[0].maneuver_count, 2);
+
+    let group = &s.detailed_acts[0].maneuver_groups[0];
+    let maneuvers: Vec<(&str, Vec<&str>)> = group
+        .maneuvers
+        .iter()
+        .map(|m| {
+            (
+                m.maneuver_name.as_str(),
+                m.events.iter().map(|e| e.event_name.as_str()).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        maneuvers,
+        [
+            ("cutIn", vec!["Merge", "Settle"]),
+            ("Honk", vec!["HonkOnce"])
+        ]
+    );
+
+    let flow: Vec<(&str, u32, &str)> = s
+        .execution_flow
+        .iter()
+        .map(|f| (f.step_name.as_str(), f.level, f.description.as_str()))
+        .collect();
+    assert_eq!(
+        flow[2..],
+        [
+            ("Mixed", 2, "ManeuverGroup with 2 maneuvers for 1 actors"),
+            ("cutIn", 3, "Maneuver with 2 events"),
+            ("Merge", 4, "Event with 1 actions"),
+            ("Settle", 4, "Event with 1 actions"),
+            ("Honk", 3, "Maneuver with 1 events"),
+            ("HonkOnce", 4, "Event with 1 actions"),
+        ]
+    );
+
+    let resolution = a.catalog_resolution.as_ref().unwrap();
+    assert_eq!(
+        (
+            resolution.resolution_attempts,
+            resolution.resolution_successes,
+            resolution.resolution_failures
+        ),
+        (2, 1, 1)
+    );
+    let results: Vec<_> = resolution
+        .resolution_results
+        .iter()
+        .map(|r| {
+            (
+                r.entity_name.as_str(),
+                r.resolution_type.as_str(),
+                r.entry_name.as_str(),
+                r.success,
+            )
+        })
+        .collect();
+    assert_eq!(
+        results,
+        [
+            ("Mixed", "maneuver", "cutIn", true),
+            ("Mixed", "maneuver", "missing", false)
+        ]
+    );
+    assert!(resolution.resolution_results[0]
+        .catalog_file_path
+        .as_deref()
+        .unwrap()
+        .ends_with("maneuvers.xosc"));
+    assert!(resolution.resolution_results[1]
+        .error_message
+        .as_deref()
+        .unwrap()
+        .contains("missing"));
+}
+
 /// A fixture name and the assertions on its analysis.
 type Row = (&'static str, fn(&ScenarioAnalysis));
 
 #[test]
 fn analysis_reports_the_values_of_each_fixture() {
-    let rows: [Row; 3] = [
+    let rows: [Row; 4] = [
         ("scenario.xosc", check_scenario),
         ("variation.xosc", check_variation),
         ("storyboard.xosc", check_storyboard),
+        ("maneuvers.xosc", check_maneuvers),
     ];
     for (name, check) in rows {
         let analysis =

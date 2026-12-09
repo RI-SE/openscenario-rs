@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="3" date="2026-12-09T10:00:00" description="Analysis fixture: maneuver catalog" author="openscenario-rs"/>
+  <Catalog name="AnalysisManeuvers">
+    <Maneuver name="cutIn">
+      <ParameterDeclarations>
+        <ParameterDeclaration name="Speed" parameterType="double" value="10"/>
+      </ParameterDeclarations>
+      <Event name="Merge" priority="override">
+        <Action name="MergeLeft">
+          <PrivateAction>
+            <LateralAction>
+              <LaneChangeAction>
+                <LaneChangeActionDynamics dynamicsShape="sinusoidal" value="3" dynamicsDimension="time"/>
+                <LaneChangeTarget>
+                  <RelativeTargetLane entityRef="Ego" value="1"/>
+                </LaneChangeTarget>
+              </LaneChangeAction>
+            </LateralAction>
+          </PrivateAction>
+        </Action>
+        <StartTrigger>
+          <ConditionGroup>
+            <Condition name="CutInTime" delay="0" conditionEdge="rising">
+              <ByValueCondition>
+                <SimulationTimeCondition value="2" rule="greaterThan"/>
+              </ByValueCondition>
+            </Condition>
+          </ConditionGroup>
+        </StartTrigger>
+      </Event>
+      <Event name="Settle" priority="parallel">
+        <Action name="SettleSpeed">
+          <PrivateAction>
+            <LongitudinalAction>
+              <SpeedAction>
+                <SpeedActionDynamics dynamicsShape="linear" value="2" dynamicsDimension="time"/>
+                <SpeedActionTarget>
+                  <AbsoluteTargetSpeed value="$Speed"/>
+                </SpeedActionTarget>
+              </SpeedAction>
+            </LongitudinalAction>
+          </PrivateAction>
+        </Action>
+      </Event>
+    </Maneuver>
+  </Catalog>
+</OpenSCENARIO>

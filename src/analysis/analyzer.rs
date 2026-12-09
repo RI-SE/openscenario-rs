@@ -1,5 +1,6 @@
 //! The entity, storyboard, parameter and catalog-location sections.
 
+use super::maneuvers::ResolvedManeuvers;
 use super::storyboard;
 use super::types::*;
 use crate::types::basic::Value;
@@ -105,7 +106,10 @@ pub(super) fn analyze_entities(document: &OpenScenario) -> EntitySummary {
 
 /// Count the parts of the storyboard and describe the init actions and the acts, the
 /// execution flow and the timeline.
-pub(super) fn analyze_storyboard(document: &OpenScenario) -> StoryboardSummary {
+pub(super) fn analyze_storyboard(
+    document: &OpenScenario,
+    maneuvers: &ResolvedManeuvers,
+) -> StoryboardSummary {
     let mut summary = StoryboardSummary {
         init_actions_count: 0,
         init_global_actions: 0,
@@ -163,9 +167,9 @@ pub(super) fn analyze_storyboard(document: &OpenScenario) -> StoryboardSummary {
     }
 
     summary.stories_count = storyboard.stories.len();
-    for story in &storyboard.stories {
+    for (story_index, story) in storyboard.stories.iter().enumerate() {
         summary.acts_count += story.acts.len();
-        for act in story.acts.iter() {
+        for (act_index, act) in story.acts.iter().enumerate() {
             let mut act_detail = ActDetail {
                 act_name: text_or(&act.name, "Unknown"),
                 maneuver_group_count: act.maneuver_groups.len(),
@@ -176,9 +180,12 @@ pub(super) fn analyze_storyboard(document: &OpenScenario) -> StoryboardSummary {
             };
             summary.maneuver_groups_count += act.maneuver_groups.len();
 
-            for group in act.maneuver_groups.iter() {
-                summary.maneuvers_count += group.maneuvers.len();
-                act_detail.maneuver_count += group.maneuvers.len();
+            for (group_index, group) in act.maneuver_groups.iter().enumerate() {
+                let group_maneuvers: Vec<_> = maneuvers
+                    .of((story_index, act_index, group_index), group)
+                    .collect();
+                summary.maneuvers_count += group_maneuvers.len();
+                act_detail.maneuver_count += group_maneuvers.len();
 
                 for entity_ref in &group.actors.entity_refs {
                     let actor = text_or(&entity_ref.entity_ref, "Unknown");
@@ -190,7 +197,7 @@ pub(super) fn analyze_storyboard(document: &OpenScenario) -> StoryboardSummary {
                     }
                 }
 
-                for maneuver in &group.maneuvers {
+                for maneuver in group_maneuvers {
                     summary.events_count += maneuver.events.len();
                     act_detail.event_count += maneuver.events.len();
                     for event in maneuver.events.iter() {
@@ -205,9 +212,9 @@ pub(super) fn analyze_storyboard(document: &OpenScenario) -> StoryboardSummary {
     }
 
     summary.detailed_init = storyboard::analyze_init(&storyboard.init);
-    summary.detailed_acts = storyboard::analyze_acts(&storyboard.stories);
+    summary.detailed_acts = storyboard::analyze_acts(&storyboard.stories, maneuvers);
     (summary.execution_flow, summary.timeline) =
-        storyboard::analyze_execution_flow(&storyboard.stories);
+        storyboard::analyze_execution_flow(&storyboard.stories, maneuvers);
 
     summary
 }

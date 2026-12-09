@@ -1,6 +1,7 @@
 //! The catalog-resolution section.
 //!
 //! This section resolves the catalog reference of each entity and of each `ObjectController`.
+//! The references of the maneuver groups are resolved in `maneuvers.rs` with the same code.
 //! It uses the same code as `parse_from_file_resolved`. That code finds the entry by catalog
 //! name and entry name, and gives the parameters of the entry the values that the reference
 //! assigns. A reference that does not resolve gives a result with `success: false`.
@@ -10,9 +11,11 @@ use super::types::*;
 use crate::parser::resolve::resolve_catalog_entry;
 use crate::types::basic::{Directory, OSString, Value};
 use crate::types::catalogs::locations::CatalogLocations;
+use crate::types::catalogs::references::ManeuverCatalogReference;
 use crate::types::catalogs::references::ParameterAssignments;
 use crate::types::controllers::Controller;
 use crate::types::entities::{MiscObject, Pedestrian, Vehicle};
+use crate::types::scenario::story::Maneuver;
 use crate::types::scenario::storyboard::OpenScenario;
 use std::collections::HashMap;
 use std::path::Path;
@@ -71,7 +74,7 @@ pub(super) fn resolve_catalog_references(
     result
 }
 
-fn record(result: &mut CatalogResolutionInfo, detail: CatalogResolutionDetail) {
+pub(super) fn record(result: &mut CatalogResolutionInfo, detail: CatalogResolutionDetail) {
     result.resolution_attempts += 1;
     if detail.success {
         result.resolution_successes += 1;
@@ -81,10 +84,10 @@ fn record(result: &mut CatalogResolutionInfo, detail: CatalogResolutionDetail) {
     result.resolution_results.push(detail);
 }
 
-struct Resolver<'a> {
-    locations: &'a CatalogLocations,
-    parameters: &'a HashMap<String, String>,
-    base_dir: &'a Path,
+pub(super) struct Resolver<'a> {
+    pub(super) locations: &'a CatalogLocations,
+    pub(super) parameters: &'a HashMap<String, String>,
+    pub(super) base_dir: &'a Path,
 }
 
 impl Resolver<'_> {
@@ -97,6 +100,50 @@ impl Resolver<'_> {
         entry_name: &OSString,
         assignments: Option<&ParameterAssignments>,
     ) -> CatalogResolutionDetail {
+        let (mut detail, properties) = self.resolve_with(
+            entity_name,
+            resolution_type,
+            catalog_name,
+            entry_name,
+            assignments,
+            |resolver, catalog, entry, assignments| {
+                resolver.find(resolution_type, catalog, entry, assignments)
+            },
+        );
+        detail.resolved_entity = properties;
+        detail
+    }
+
+    /// Resolve the reference of a maneuver group. `group_name` is the name of the group.
+    /// The maneuver is `None` if the reference does not resolve.
+    pub(super) fn resolve_maneuver(
+        &self,
+        group_name: &str,
+        reference: &ManeuverCatalogReference,
+    ) -> (CatalogResolutionDetail, Option<Maneuver>) {
+        self.resolve_with(
+            group_name,
+            "maneuver",
+            &reference.catalog_name,
+            &reference.entry_name,
+            reference.parameter_assignments.as_ref(),
+            |resolver, catalog, entry, assignments| {
+                resolver.find_maneuver(catalog, entry, assignments)
+            },
+        )
+    }
+
+    /// Resolve one reference. `find` looks the entry up from the resolved catalog name, entry
+    /// name and assignments, and gives the catalog file with what it read from the entry.
+    fn resolve_with<T>(
+        &self,
+        entity_name: &str,
+        resolution_type: &str,
+        catalog_name: &OSString,
+        entry_name: &OSString,
+        assignments: Option<&ParameterAssignments>,
+        find: impl FnOnce(&Self, &str, &str, &[(String, String)]) -> Result<(String, T), String>,
+    ) -> (CatalogResolutionDetail, Option<T>) {
         let catalog = catalog_name.resolve(self.parameters);
         let entry = entry_name.resolve(self.parameters);
         let mut detail = CatalogResolutionDetail {
@@ -117,18 +164,46 @@ impl Resolver<'_> {
         let outcome = match (catalog, entry) {
             (Ok(catalog), Ok(entry)) => self
                 .assignments(assignments)
-                .and_then(|assignments| self.find(resolution_type, &catalog, &entry, &assignments)),
+                .and_then(|assignments| find(self, &catalog, &entry, &assignments)),
             (Err(e), _) | (_, Err(e)) => Err(e.to_string()),
         };
+        let mut found = None;
         match outcome {
-            Ok((file, properties)) => {
+            Ok((file, value)) => {
                 detail.success = true;
                 detail.catalog_file_path = Some(file);
-                detail.resolved_entity = Some(properties);
+                found = Some(value);
             }
             Err(message) => detail.error_message = Some(message),
         }
-        detail
+        (detail, found)
+    }
+
+    /// Find the maneuver in the maneuver catalog location.
+    fn find_maneuver(
+        &self,
+        catalog: &str,
+        entry: &str,
+        assignments: &[(String, String)],
+    ) -> Result<(String, Maneuver), String> {
+        let Some(location) = &self.locations.maneuver_catalog else {
+            return Err(format!(
+                "entry `{}` of catalog `{}` cannot be located: CatalogLocations declares none of ManeuverCatalog",
+                entry, catalog
+            ));
+        };
+        let directory = location
+            .directory
+            .path
+            .resolve(self.parameters)
+            .map_err(|e| format!("ManeuverCatalog directory: {}", e))?;
+        let directory = self.base_dir.join(directory);
+        let (xml, file) =
+            resolve_catalog_entry("ManeuverCatalog", &directory, catalog, entry, assignments)
+                .map_err(|e| e.to_string())?;
+        let maneuver = quick_xml::de::from_str::<Maneuver>(&xml)
+            .map_err(|e| format!("resolved entry could not be read: {}", e))?;
+        Ok((file.to_string_lossy().into_owned(), maneuver))
     }
 
     /// The `(parameterRef, value)` pairs of the reference, resolved with the global parameters.
