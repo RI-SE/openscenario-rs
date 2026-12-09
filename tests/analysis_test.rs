@@ -6,7 +6,7 @@
 #![cfg(feature = "analysis")]
 
 use openscenario_rs::analysis::{
-    analyze_file, ConditionAnalysis, DetailedEventAnalysis, ScenarioAnalysis,
+    analyze_file, format_text, ConditionAnalysis, DetailedEventAnalysis, ScenarioAnalysis,
 };
 use std::path::Path;
 
@@ -87,6 +87,7 @@ fn check_scenario(a: &ScenarioAnalysis) {
             s.init_actions_count,
             s.init_global_actions,
             s.init_private_actions,
+            s.init_private_action_count,
             s.stories_count,
             s.acts_count,
             s.maneuver_groups_count,
@@ -94,7 +95,7 @@ fn check_scenario(a: &ScenarioAnalysis) {
             s.events_count,
             s.actions_count
         ),
-        (1, 0, 1, 1, 1, 1, 1, 1, 1)
+        (1, 0, 1, 2, 1, 1, 1, 1, 1, 1)
     );
     assert_eq!(s.unique_actors, ["Ego", "Truck"]);
     let init: Vec<(&str, &str, bool, bool)> = s
@@ -350,6 +351,7 @@ fn check_storyboard(a: &ScenarioAnalysis) {
             s.init_actions_count,
             s.init_global_actions,
             s.init_private_actions,
+            s.init_private_action_count,
             s.stories_count,
             s.acts_count,
             s.maneuver_groups_count,
@@ -357,8 +359,9 @@ fn check_storyboard(a: &ScenarioAnalysis) {
             s.events_count,
             s.actions_count
         ),
-        (3, 1, 2, 2, 3, 4, 4, 4, 4)
+        (3, 1, 2, 5, 2, 3, 4, 4, 4, 4)
     );
+    assert!(format_text(a).contains("Initialization Actions: 1 global, 5 private in 2 entities\n"));
 
     // Init: one entry for each `Private`, with every action of it, in document order.
     let init = &s.detailed_init.entity_initializations;

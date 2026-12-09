@@ -77,9 +77,17 @@ pub struct CatalogReferenceInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct StoryboardSummary {
+    /// Global actions plus `<Private>` elements of `Init/Actions`. It does not count
+    /// `PrivateAction` elements: use `init_private_action_count` for those.
     pub init_actions_count: usize,
+    /// Number of `GlobalAction` elements of `Init/Actions`.
     pub init_global_actions: usize,
+    /// Number of `<Private>` elements of `Init/Actions`: one for each entity that has init
+    /// actions. It does not count `PrivateAction` elements: use `init_private_action_count`
+    /// for those.
     pub init_private_actions: usize,
+    /// Number of `PrivateAction` elements in all `<Private>` elements of `Init`.
+    pub init_private_action_count: usize,
     pub stories_count: usize,
     pub acts_count: usize,
     pub maneuver_groups_count: usize,

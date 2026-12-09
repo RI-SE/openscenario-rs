@@ -102,9 +102,9 @@ pub fn format_text(analysis: &ScenarioAnalysis) -> String {
         output.push_str("═══════════════════════════════════════\n\n");
 
         output.push_str(&format!(
-            "Initialization Actions: {} ({} global, {} private)\n",
-            storyboard.init_actions_count,
+            "Initialization Actions: {} global, {} private in {} entities\n",
             storyboard.init_global_actions,
+            storyboard.init_private_action_count,
             storyboard.init_private_actions
         ));
 

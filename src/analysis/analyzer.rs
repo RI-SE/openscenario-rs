@@ -114,6 +114,7 @@ pub(super) fn analyze_storyboard(
         init_actions_count: 0,
         init_global_actions: 0,
         init_private_actions: 0,
+        init_private_action_count: 0,
         stories_count: 0,
         acts_count: 0,
         maneuver_groups_count: 0,
@@ -139,6 +140,11 @@ pub(super) fn analyze_storyboard(
     let actions = &storyboard.init.actions;
     summary.init_global_actions = actions.global_actions.len();
     summary.init_private_actions = actions.private_actions.len();
+    summary.init_private_action_count = actions
+        .private_actions
+        .iter()
+        .map(|private| private.private_actions.len())
+        .sum();
     summary.init_actions_count = summary.init_global_actions + summary.init_private_actions;
 
     for private in &actions.private_actions {
